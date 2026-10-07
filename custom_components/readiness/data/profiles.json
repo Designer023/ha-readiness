@@ -1,0 +1,119 @@
+{
+  "reviewed": "2026-09-24",
+  "age_bands": {
+    "adult": {"label": "Adult", "kcal": 2250},
+    "teen": {"label": "Teen (11-17)", "kcal": 2500},
+    "child": {"label": "Child (4-10)", "kcal": 1600},
+    "toddler": {"label": "Toddler (1-3)", "kcal": 1100},
+    "infant": {"label": "Infant (<1)", "kcal": 800},
+    "elderly": {"label": "Older adult (75+)", "kcal": 2000}
+  },
+  "pet_species": {
+    "dog": {"label": "Dog", "water_l_per_kg_day": 0.06, "food_g_per_kg_day": 20},
+    "cat": {"label": "Cat", "water_l_per_kg_day": 0.05, "food_g_per_kg_day": 15},
+    "rabbit": {"label": "Rabbit", "water_l_per_kg_day": 0.1, "food_g_per_kg_day": 40},
+    "other": {"label": "Other", "water_l_per_kg_day": 0.06, "food_g_per_kg_day": 20}
+  },
+  "notes": {
+    "kcal": "Energy per age band follows NHS/EFSA reference intakes (average of male/female). No authority gives a kcal figure; they ask for food that keeps without a fridge and needs little or no cooking.",
+    "pets": "No authority gives numeric pet allowances (Beredskabsstyrelsen and MCF only say 'remember your pets'). Pet water and food defaults are vet rules of thumb per kg of body weight - override them per pet.",
+    "power_wh": "Heuristic: one smartphone charge is ~12-15 Wh and a radio ~2 Wh/day. Add medical or other essential devices in Household. Cars count only the charge above their driving reserve: about 10% of that reaches devices over USB/12 V (the car has to be on and runs itself), about 70% over V2L.",
+    "cook_min": "Heuristic: ~30 burner-minutes per household per day for heating water and simple meals.",
+    "alt_heat_h": "Only during the heating season. An oil/gas boiler needs mains electricity, so it doesn't count as outage heat."
+  },
+  "base": [
+    {"key": "water_l", "name": "Drinking and cooking water", "category": "water", "per": "person_day", "qty": 3, "unit": "L", "critical": true},
+    {"key": "kcal", "name": "Food that keeps (no fridge)", "category": "food", "per": "person_day", "qty": null, "unit": "kcal", "critical": true},
+    {"key": "pet_food_g", "name": "Pet food", "category": "pet", "per": "pet_day", "qty": null, "unit": "g", "critical": true},
+    {"key": "warmth", "name": "Sleeping bag / warm bedding", "category": "heat", "per": "person", "qty": 1, "unit": "pcs", "critical": true},
+    {"key": "alt_heat_h", "name": "Alternative heat (no mains power)", "category": "heat", "per": "household_day", "qty": 8, "unit": "h", "critical": false, "months": [10, 11, 12, 1, 2, 3, 4]},
+    {"key": "power_wh", "name": "Stored power", "category": "power", "per": "person_day", "qty": 15, "unit": "Wh", "critical": false},
+    {"key": "cook_min", "name": "Cooking fuel (camping stove)", "category": "cooking", "per": "household_day", "qty": 30, "unit": "min", "critical": false},
+    {"key": "torch", "name": "Torch or headlamp", "category": "light", "per": "person", "qty": 1, "unit": "pcs", "critical": false},
+    {"key": "batteries", "name": "Spare batteries (pack)", "category": "light", "per": "household", "qty": 2, "unit": "pack", "critical": false},
+    {"key": "radio", "name": "Battery / crank / solar radio", "category": "comms", "per": "household", "qty": 1, "unit": "pcs", "critical": true},
+    {"key": "first_aid", "name": "First aid kit", "category": "first_aid", "per": "household", "qty": 1, "unit": "kit", "critical": true},
+    {"key": "otc_meds", "name": "Painkillers, rehydration salts, plasters", "category": "meds", "per": "household", "qty": 1, "unit": "set", "critical": false},
+    {"key": "toilet_roll", "name": "Toilet paper", "category": "hygiene", "per": "person_day", "qty": 0.2, "unit": "roll", "critical": false},
+    {"key": "bin_bags", "name": "Heavy bin bags (emergency toilet)", "category": "hygiene", "per": "person_day", "qty": 1, "unit": "bag", "critical": false},
+    {"key": "sanitiser", "name": "Hand sanitiser / wet wipes", "category": "hygiene", "per": "household", "qty": 2, "unit": "pcs", "critical": false},
+    {"key": "cash", "name": "Cash in small notes", "category": "cash", "per": "person", "qty": 50, "unit": "£", "critical": false},
+    {"key": "docs", "name": "Copies of ID, insurance and prescriptions", "category": "docs", "per": "household", "qty": 1, "unit": "folder", "critical": false}
+  ],
+  "profiles": [
+    {
+      "id": "se_mcf",
+      "name": "Sweden (MCF, formerly MSB)",
+      "authority": "Myndigheten för civilt försvar",
+      "days": 7,
+      "sources": [
+        {"title": "Hemberedskap – preppa för minst en vecka", "url": "https://www.mcf.se/sv/rad-till-privatpersoner/hemberedskap---preppa-for-minst-en-vecka/"},
+        {"title": "Om krisen eller kriget kommer (2024)", "url": "https://rib.msb.se/filer/pdf/30874.pdf"}
+      ],
+      "overrides": {"water_l": {"qty": 3}},
+      "extra": []
+    },
+    {
+      "id": "no_dsb",
+      "name": "Norway (DSB)",
+      "authority": "Direktoratet for samfunnssikkerhet og beredskap",
+      "days": 7,
+      "sources": [
+        {"title": "Egenberedskap", "url": "https://www.dsb.no/sikkerhverdag/egenberedskap/"},
+        {"title": "Råd om egenberedskap (brosjyre)", "url": "https://www.dsb.no/siteassets/sikkerhverdag/egenberedskap/brosjyren/dsb-egenberedskap-bokmal-uu-web_ny.pdf"},
+        {"title": "Vann i beredskap", "url": "https://www.dsb.no/en/Safe-everyday-life/Self-preparedness/emergency-water/"}
+      ],
+      "overrides": {"water_l": {"qty": 3}},
+      "extra": [
+        {"key": "iodine", "name": "Iodine tablets (under-40s, pregnant, breastfeeding)", "category": "meds", "per": "household", "qty": 1, "unit": "pack", "critical": false}
+      ]
+    },
+    {
+      "id": "dk_brs",
+      "name": "Denmark (Beredskabsstyrelsen)",
+      "authority": "Beredskabsstyrelsen",
+      "days": 3,
+      "sources": [
+        {"title": "DR: Sådan skal du være forberedt til tre døgn", "url": "https://www.dr.dk/nyheder/indland/her-er-anbefalingerne-saadan-skal-du-vaere-forberedt-til-tre-doegn-uden-stroem-og"}
+      ],
+      "overrides": {"water_l": {"qty": 3}},
+      "extra": []
+    },
+    {
+      "id": "fi_72h",
+      "name": "Finland (72 tuntia)",
+      "authority": "Suomen Pelastusalan Keskusjärjestö / 72tuntia.fi",
+      "days": 3,
+      "sources": [
+        {"title": "Kotivara – 72 tuntia", "url": "https://72tuntia.fi/selko/kotivara/"}
+      ],
+      "overrides": {"water_l": {"qty": 2}},
+      "extra": []
+    },
+    {
+      "id": "eu",
+      "name": "EU Preparedness Union (72h)",
+      "authority": "European Commission",
+      "days": 3,
+      "sources": [
+        {"title": "EU Preparedness Union Strategy", "url": "https://commission.europa.eu/topics/preparedness_en"}
+      ],
+      "overrides": {},
+      "extra": []
+    },
+    {
+      "id": "uk",
+      "name": "United Kingdom (gov.uk/prepare)",
+      "authority": "UK Government",
+      "days": 3,
+      "sources": [
+        {"title": "Prepare for emergencies", "url": "https://www.gov.uk/prepare"}
+      ],
+      "overrides": {"water_l": {"qty": 3}},
+      "extra": [
+        {"key": "whistle", "name": "Whistle", "category": "tools", "per": "household", "qty": 1, "unit": "pcs", "critical": false},
+        {"key": "spare_keys", "name": "Spare house and car keys", "category": "tools", "per": "household", "qty": 1, "unit": "set", "critical": false}
+      ]
+    }
+  ]
+}

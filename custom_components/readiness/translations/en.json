@@ -1,0 +1,32 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Readiness",
+        "description": "Track whether your household can get through an outage. After setup, open **Readiness** in the sidebar to add your household, stock and kits."
+      }
+    },
+    "abort": {
+      "single_instance_allowed": "Readiness is already set up."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Readiness notifications",
+        "data": {
+          "notify_enabled": "Send notifications",
+          "notify_entities": "Notify entities (plain messages)",
+          "mobile_services": "Mobile app devices (actionable, used instead of the entities)",
+          "alert_time": "Daily alert time",
+          "digest_weekday": "Weekly digest day",
+          "warn_days": "Warn about expiry this many days ahead"
+        },
+        "data_description": {
+          "mobile_services": "Pick your phones to get Done / Checked / Snooze buttons on notifications.",
+          "alert_time": "New problems are bundled into one notification at this time each day."
+        }
+      }
+    }
+  }
+}

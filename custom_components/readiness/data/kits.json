@@ -1,0 +1,112 @@
+{
+  "_comment": "Kit templates. 'expiry': true means the item should have an expiry date tracked. 'months' limits seasonal items to those months (1-12). 'per_seat' scales with the car's seats setting.",
+  "templates": {
+    "grab_bag": {
+      "label": "Grab bag (per person)",
+      "icon": "mdi:bag-personal",
+      "check_days": 90,
+      "items": [
+        {"name": "Water 1 L", "qty": 1, "expiry": true},
+        {"name": "Energy bars / snacks", "qty": 4, "expiry": true},
+        {"name": "Prescription meds (7 days) + list of doses", "qty": 1, "expiry": true},
+        {"name": "Glasses / contact lenses spare", "qty": 1},
+        {"name": "Phone charger + cable", "qty": 1},
+        {"name": "Charged power bank", "qty": 1},
+        {"name": "Torch / headlamp + batteries", "qty": 1},
+        {"name": "Cash in small notes", "qty": 1},
+        {"name": "Copies of ID / passport / insurance (sealed bag)", "qty": 1},
+        {"name": "Emergency contact card (printed)", "qty": 1},
+        {"name": "Change of clothes + underwear", "qty": 1},
+        {"name": "Warm layer / waterproof jacket", "qty": 1},
+        {"name": "Toothbrush, toothpaste, travel toiletries", "qty": 1},
+        {"name": "Hand sanitiser + wet wipes", "qty": 1},
+        {"name": "Face masks", "qty": 2},
+        {"name": "Spare house & car keys", "qty": 1},
+        {"name": "Foil emergency blanket", "qty": 1},
+        {"name": "Notebook & pen", "qty": 1}
+      ]
+    },
+    "medical": {
+      "label": "Hospital / medical bag",
+      "icon": "mdi:hospital-box",
+      "check_days": 60,
+      "items": [
+        {"name": "Medication list (name, dose, times) + allergies", "qty": 1},
+        {"name": "All current medicines (3 days minimum)", "qty": 1, "expiry": true},
+        {"name": "NHS number & GP details card", "qty": 1},
+        {"name": "Long phone charging cable (2-3 m)", "qty": 1},
+        {"name": "Power bank", "qty": 1},
+        {"name": "Earplugs & eye mask", "qty": 1},
+        {"name": "Pyjamas, slippers, dressing gown", "qty": 1},
+        {"name": "Change of clothes for going home", "qty": 1},
+        {"name": "Toiletries bag", "qty": 1},
+        {"name": "Snacks & refillable water bottle", "qty": 1, "expiry": true},
+        {"name": "Coins / card for parking & vending", "qty": 1},
+        {"name": "Book / tablet + headphones", "qty": 1},
+        {"name": "Copies of power of attorney / advance directives", "qty": 1}
+      ]
+    },
+    "pet": {
+      "label": "Pet grab bag",
+      "icon": "mdi:paw",
+      "check_days": 90,
+      "items": [
+        {"name": "Food for 3 days (sealed)", "qty": 1, "expiry": true},
+        {"name": "Water 2 L + collapsible bowl", "qty": 1, "expiry": true},
+        {"name": "Spare lead / harness / collar with tag", "qty": 1},
+        {"name": "Carrier or crate", "qty": 1},
+        {"name": "Pet medication + dosing instructions", "qty": 1, "expiry": true},
+        {"name": "Vaccination record & microchip number", "qty": 1},
+        {"name": "Recent photo of pet (for lost-pet posters)", "qty": 1},
+        {"name": "Vet contact details", "qty": 1},
+        {"name": "Poo bags / litter + tray", "qty": 1},
+        {"name": "Blanket or familiar toy", "qty": 1},
+        {"name": "Towel", "qty": 1}
+      ]
+    },
+    "car": {
+      "label": "Car boot kit",
+      "icon": "mdi:car-emergency",
+      "check_days": 90,
+      "items": [
+        {"name": "Warm blanket", "qty": 1, "per_seat": true},
+        {"name": "Water 500 ml", "qty": 1, "per_seat": true, "expiry": true},
+        {"name": "Long-life snacks / energy bars", "qty": 2, "per_seat": true, "expiry": true},
+        {"name": "Power bank + car/USB cable", "qty": 1},
+        {"name": "Torch / headlamp + spare batteries", "qty": 1},
+        {"name": "Hi-vis vests", "qty": 1, "per_seat": true},
+        {"name": "Warning triangle", "qty": 1},
+        {"name": "First aid kit", "qty": 1, "expiry": true},
+        {"name": "Foil emergency blankets", "qty": 1, "per_seat": true},
+        {"name": "Tyre inflator / repair kit", "qty": 1},
+        {"name": "Paper map of the area", "qty": 1},
+        {"name": "Coins / small cash", "qty": 1},
+        {"name": "Wet wipes & tissues", "qty": 1},
+        {"name": "Hand warmers", "qty": 4, "months": [10, 11, 12, 1, 2, 3]},
+        {"name": "Ice scraper & de-icer", "qty": 1, "months": [10, 11, 12, 1, 2, 3, 4]},
+        {"name": "Folding snow shovel", "qty": 1, "months": [11, 12, 1, 2, 3]},
+        {"name": "Hat, gloves & spare warm socks", "qty": 1, "per_seat": true, "months": [10, 11, 12, 1, 2, 3, 4]},
+        {"name": "Grip mats / snow socks", "qty": 1, "months": [11, 12, 1, 2, 3]},
+        {"name": "Extra water 2 L (heat)", "qty": 1, "months": [5, 6, 7, 8, 9], "expiry": true},
+        {"name": "Sunscreen & sun hat", "qty": 1, "months": [5, 6, 7, 8, 9], "expiry": true}
+      ]
+    },
+    "custom": {
+      "label": "Custom kit",
+      "icon": "mdi:bag-checked",
+      "check_days": 90,
+      "items": []
+    }
+  },
+  "tasks": [
+    {"name": "Rotate stored tap water", "interval_days": 180, "icon": "mdi:water-sync"},
+    {"name": "Charge power banks and power stations", "interval_days": 90, "icon": "mdi:battery-charging"},
+    {"name": "Test torches and radio", "interval_days": 180, "icon": "mdi:flashlight"},
+    {"name": "Check camping stove and gas", "interval_days": 365, "icon": "mdi:fire"},
+    {"name": "Review medicines and prescriptions", "interval_days": 90, "icon": "mdi:pill"},
+    {"name": "Update document copies and contact list", "interval_days": 365, "icon": "mdi:file-document-multiple"},
+    {"name": "Practice: one evening without mains power", "interval_days": 365, "icon": "mdi:power-plug-off"},
+    {"name": "Swap car kit to winter items", "interval_days": 365, "icon": "mdi:snowflake", "anchor": "10-01"},
+    {"name": "Swap car kit to summer items", "interval_days": 365, "icon": "mdi:weather-sunny", "anchor": "04-15"}
+  ]
+}

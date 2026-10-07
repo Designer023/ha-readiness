@@ -1,0 +1,153 @@
+add_item:
+  name: Add stock item
+  description: Add a stock item. If the name matches a preset (e.g. "Bottled water 2 L"), its category and nutrition/volume are used.
+  fields:
+    name:
+      required: true
+      example: Bottled water 2 L
+      selector:
+        text:
+    quantity:
+      example: 6
+      selector:
+        number:
+          min: 0
+          max: 10000
+          step: any
+          mode: box
+    expires:
+      selector:
+        date:
+    category:
+      selector:
+        select:
+          options: [water, food, pet, meds, heat, cooking, power, light, comms, first_aid, hygiene, cash, docs, tools]
+    unit:
+      example: bottle
+      selector:
+        text:
+    location:
+      example: Garage shelf
+      selector:
+        text:
+    provides:
+      description: 'What one unit provides, e.g. {"water_l": 2} or {"kcal": 350}.'
+      selector:
+        object:
+    only_for:
+      description: Only these people/pets can eat it (names or ids), e.g. a child's milk.
+      example: '["Peter"]'
+      selector:
+        text:
+          multiple: true
+    not_for:
+      description: These people/pets won't eat it (names or ids), so it doesn't count for them.
+      example: '["Peter"]'
+      selector:
+        text:
+          multiple: true
+restock:
+  name: Restock item
+  description: Add a new batch of an existing item (matched by name or id).
+  fields:
+    item:
+      required: true
+      selector:
+        text:
+    quantity:
+      required: true
+      selector:
+        number:
+          min: 0
+          max: 10000
+          step: any
+          mode: box
+    expires:
+      selector:
+        date:
+consume:
+  name: Use item
+  description: Use up some of an item, oldest expiry first.
+  fields:
+    item:
+      required: true
+      selector:
+        text:
+    quantity:
+      required: true
+      selector:
+        number:
+          min: 0
+          max: 10000
+          step: any
+          mode: box
+check_kit:
+  name: Mark kit checked
+  fields:
+    kit:
+      required: true
+      example: Car boot kit
+      selector:
+        text:
+complete_task:
+  name: Complete maintenance task
+  fields:
+    task:
+      required: true
+      selector:
+        text:
+start_outage:
+  name: Start outage mode
+  description: Record that an outage has started (e.g. from a UPS or grid-loss automation).
+  fields:
+    note:
+      selector:
+        text:
+    plan:
+      description: Name (or id) of the action plan to follow, e.g. "Major power cut".
+      example: Major power cut
+      selector:
+        text:
+end_outage:
+  name: End outage mode
+  fields:
+    note:
+      selector:
+        text:
+log:
+  name: Add outage log entry
+  fields:
+    text:
+      required: true
+      selector:
+        text:
+send_digest:
+  name: Send digest now
+send_alerts:
+  name: Send pending alerts now
+get_status:
+  name: Get readiness status
+  description: Returns days covered, score, weakest link and shortfalls.
+scan_barcode:
+  name: Scan barcode
+  description: Record a scanned product. Sorted products are added (or used) straight away; new ones wait in "To sort" in the Readiness panel.
+  fields:
+    barcode:
+      required: true
+      example: "5000157024671"
+      selector:
+        text:
+    mode:
+      description: Add to stock (restock) or use one (consume).
+      default: add
+      selector:
+        select:
+          options: [add, use]
+send_plan:
+  name: Send plan to phones
+  description: Send an action plan's steps, the meeting order and check-in times to the notification targets.
+  fields:
+    plan:
+      description: Name (or id) of the plan. Defaults to the plan active in outage mode.
+      selector:
+        text:

@@ -1,0 +1,152 @@
+{
+  "_comment": "Defaults for the household plan: UK numbers (checked 2026-09-25), muster wording and scenario templates. Everything here is copied into the plan once and can then be edited.",
+  "sources": [
+    {"title": "GOV.UK Prepare: household emergency plan", "url": "https://prepare.campaign.gov.uk/"},
+    {"title": "Go in, stay in, tune in", "url": "https://www.warwickshire.gov.uk/community-safety/emergency-advice-residents/6"},
+    {"title": "GOV.UK: What to do before or during a flood", "url": "https://www.gov.uk/help-during-flood"},
+    {"title": "Ready.gov: Family emergency communication plan", "url": "https://www.ready.gov/plan"},
+    {"title": "Ofcom: Access to emergency organisations in a power cut", "url": "https://www.ofcom.org.uk/phones-and-broadband/telecoms-infrastructure/access-emergency-organisations-power-cut"}
+  ],
+  "numbers": [
+    {"label": "Emergency: police, fire, ambulance, coastguard", "phone": "999 or 112"},
+    {"label": "NHS non-emergency", "phone": "111"},
+    {"label": "Police non-emergency", "phone": "101"},
+    {"label": "Power cut", "phone": "105"},
+    {"label": "Gas emergency or carbon monoxide", "phone": "0800 111 999"},
+    {"label": "Floodline (flood warnings)", "phone": "0345 988 1188"},
+    {"label": "United Utilities (water, 24 hours)", "phone": "0345 672 3723"},
+    {"label": "Text 999 (register first: text 'register' to 999)", "phone": "999"}
+  ],
+  "number_suggestions": ["School", "GP surgery", "Nearest A&E", "Vet", "Home insurer (policy number)", "Car breakdown", "Employer", "Council (out of hours)", "Local radio station"],
+  "roles": {
+    "relay": {"label": "Out-of-area contact (relay)", "ask": "You're our message relay. If we text you where we are, please pass it on to anyone who asks, and tell us what you've heard."},
+    "collect": {"label": "Can collect {child}", "ask": "You may be asked to collect {child}. The school knows you're allowed to."},
+    "key": {"label": "Has a key", "ask": "You have a key to our house."},
+    "refuge": {"label": "We can go there", "ask": "If we can't get home, we may come to you."},
+    "check_them": {"label": "We check on them", "ask": "We'll check on you when we can."},
+    "check_us": {"label": "They check on us", "ask": "If you can safely check on us, please do - but don't travel through flood water or in danger."}
+  },
+  "muster": {
+    "stay_put": "Whoever is at home stays at home. Nobody goes looking for anyone: go to the next place on the list instead.",
+    "wait": "If you get to a place and nobody is there, wait until the next check-in time, leave a note at the note spot saying where you've gone and when, then go to the next place.",
+    "note_spot": "",
+    "move_on": "you can't get there safely",
+    "contact": [
+      "Call once, then text: texts get through when calls don't.",
+      "Send every message twice: a text on the main number and a WhatsApp or iMessage over the data SIM.",
+      "Text the relay person where you are. They pass it on.",
+      "No signal? Stick to the plan and go to the next place on the list."
+    ],
+    "message_format": "Where I am · who's with me · where I'm going next · by when",
+    "checkins": {"start": "10:00", "end": "18:00", "every_hours": 4, "window_min": 15},
+    "signal_rules": [
+      "Only go if it's safe. Never walk or drive through flood water.",
+      "Only one person goes; everyone else stays put.",
+      "Leave a note saying where you've gone and when you'll be back.",
+      "Write your texts before you set off: they send by themselves when you reach signal, and messages sent to you arrive then too.",
+      "Keep phones in low-power or airplane mode between check-ins.",
+      "If it isn't safe to go, skip it. The plan still works with no messages at all."
+    ],
+    "do_not": [
+      "Don't go looking for anyone.",
+      "Don't walk or drive through flood water.",
+      "Don't collect a child from school if the school or local radio says 'go in, stay in, tune in': they'll be looked after there."
+    ],
+    "reach_999": [
+      "Landline: works only while the fibre box and router have power. Your phone provider must offer a free backup giving at least an hour of emergency calls if you rely on the landline (Ofcom).",
+      "Wi-Fi calling: works while broadband and the router have power - run them from a power bank, power station or a car with V2L.",
+      "Mobile: 999 can use another network's signal if yours has none, but only where another network exists.",
+      "Otherwise go to the signal spot - phone masts only have a few hours of battery in a long power cut."
+    ]
+  },
+  "who": [
+    {"value": "everyone", "label": "Everyone"},
+    {"value": "at_home", "label": "Whoever is at home"},
+    {"value": "away", "label": "Whoever is away from home"}
+  ],
+  "plans": [
+    {
+      "key": "grid_flood", "title": "Major grid disruption and flooding", "type": "flood",
+      "when": "Widespread power cut with flooding, roads blocked or unsafe",
+      "steps": [
+        {"who": "at_home", "do": "Collect {child} from school. If {child} is with a grandparent, go and get them from there.", "where": "School", "when": "Straight away", "fallbacks": ["If the school says 'go in, stay in, tune in', leave {child} there - they'll be kept safe"]},
+        {"who": "away", "do": "Come home", "where": "Home", "when": "As soon as it's safe", "fallbacks": []},
+        {"who": "everyone", "do": "Attempt contact: text on both SIMs and text the relay person", "where": "", "when": "At each check-in time", "fallbacks": []}
+      ],
+      "do_not": ["The person at home must not leave home to find the other person."]
+    },
+    {
+      "key": "power", "title": "Major power cut", "type": "power",
+      "when": "Power off for more than a few hours, or a wide-area outage",
+      "steps": [
+        {"who": "at_home", "do": "Report it on 105 and start outage mode", "where": "Home", "when": "Straight away", "fallbacks": []},
+        {"who": "at_home", "do": "Keep the fridge and freezer shut; eat fridge food first, then freezer", "where": "Home", "when": "Day 1", "fallbacks": []},
+        {"who": "at_home", "do": "Power the fibre box and router from the power bank, power station or V2L", "where": "Home", "when": "Straight away", "fallbacks": ["Use the signal spot at check-in times"]},
+        {"who": "away", "do": "Come home if you can get there safely", "where": "Home", "when": "Before dark", "fallbacks": []},
+        {"who": "everyone", "do": "Check on neighbours, especially older people", "where": "", "when": "Day 1", "fallbacks": []}
+      ],
+      "do_not": ["Never use barbecues, camping stoves or generators indoors (carbon monoxide)."]
+    },
+    {
+      "key": "flood", "title": "Flooding", "type": "flood",
+      "when": "A flood warning for our area, or water rising",
+      "steps": [
+        {"who": "at_home", "do": "Move people, pets, medicines, documents and grab bags upstairs", "where": "Home", "when": "On a flood warning", "fallbacks": []},
+        {"who": "at_home", "do": "Turn off gas, electricity and water if it's safe to", "where": "Home", "when": "Before water comes in", "fallbacks": []},
+        {"who": "at_home", "do": "Move the cars to higher ground", "where": "", "when": "On a flood warning", "fallbacks": []},
+        {"who": "away", "do": "Don't come home through flood water - go to the next place on the list", "where": "", "when": "", "fallbacks": []}
+      ],
+      "do_not": ["Don't walk or drive through flood water."]
+    },
+    {
+      "key": "snow", "title": "Snow or ice: stuck away from home", "type": "weather",
+      "when": "Roads closed or unsafe while someone is out",
+      "steps": [
+        {"who": "away", "do": "Stay where you are if it's safe; tell the relay person where you are", "where": "", "when": "", "fallbacks": ["Nearest place on the list"]},
+        {"who": "away", "do": "If stuck in the car: use the boot kit, keep the exhaust clear of snow, run the heating in short bursts", "where": "Car", "when": "", "fallbacks": []},
+        {"who": "at_home", "do": "Stay home and keep the landline/Wi-Fi powered", "where": "Home", "when": "", "fallbacks": []}
+      ],
+      "do_not": ["Don't set off in a blizzard to fetch anyone."]
+    },
+    {
+      "key": "evacuate", "title": "Leave the house now (fire, flood, gas)", "type": "evacuate",
+      "when": "The house isn't safe",
+      "steps": [
+        {"who": "everyone", "do": "Get out, taking grab bags only if it's safe", "where": "Outside", "when": "Immediately", "fallbacks": []},
+        {"who": "everyone", "do": "Meet at the first place on the list", "where": "", "when": "", "fallbacks": []},
+        {"who": "at_home", "do": "Take the cat in her carrier if it's safe", "where": "", "when": "", "fallbacks": []},
+        {"who": "everyone", "do": "Call 999 once you're out", "where": "", "when": "", "fallbacks": ["Signal spot"]}
+      ],
+      "do_not": ["Don't go back in for anything."]
+    },
+    {
+      "key": "go_in", "title": "Go in, stay in, tune in", "type": "shelter",
+      "when": "Chemical release, heavy smoke or a nearby incident",
+      "steps": [
+        {"who": "everyone", "do": "Go indoors, close doors and windows", "where": "Nearest building", "when": "Immediately", "fallbacks": []},
+        {"who": "everyone", "do": "Listen to local radio for instructions", "where": "", "when": "", "fallbacks": []}
+      ],
+      "do_not": ["Don't collect children from school unless told to - they're cared for there."]
+    },
+    {
+      "key": "no_signal", "title": "Separated with no signal", "type": "separated",
+      "when": "We're apart and can't reach each other",
+      "steps": [
+        {"who": "at_home", "do": "Stay at home", "where": "Home", "when": "", "fallbacks": []},
+        {"who": "away", "do": "Go to the first place on the list you can reach safely", "where": "", "when": "", "fallbacks": []},
+        {"who": "everyone", "do": "Try the signal spot at check-in times, if it's safe", "where": "Signal spot", "when": "Check-in times", "fallbacks": []}
+      ],
+      "do_not": ["Don't go looking for anyone."]
+    },
+    {
+      "key": "medical", "title": "Medical emergency", "type": "medical",
+      "when": "Someone needs hospital",
+      "steps": [
+        {"who": "everyone", "do": "Call 999 (or 111 if it isn't urgent)", "where": "", "when": "Immediately", "fallbacks": ["Landline", "Signal spot"]},
+        {"who": "at_home", "do": "Take the hospital bag and the medicines list", "where": "", "when": "", "fallbacks": []},
+        {"who": "everyone", "do": "Arrange who looks after {child} and the cat", "where": "", "when": "", "fallbacks": ["A grandparent", "Relay person"]}
+      ],
+      "do_not": []
+    }
+  ]
+}

@@ -1,0 +1,13 @@
+{
+  "domain": "readiness",
+  "name": "Readiness",
+  "codeowners": ["@Designer023"],
+  "config_flow": true,
+  "dependencies": ["http", "frontend", "panel_custom", "websocket_api"],
+  "documentation": "https://github.com/Designer023/ha-readiness",
+  "integration_type": "service",
+  "iot_class": "calculated",
+  "issue_tracker": "https://github.com/Designer023/ha-readiness/issues",
+  "single_config_entry": true,
+  "version": "1.3.0"
+}
