@@ -1281,6 +1281,10 @@ class ReadinessPanel extends LitElement {
                 <input type="checkbox" .checked=${!!p.selective} @change=${(e) => { p.selective = e.target.checked; dirty(); }} />
                 <span>Selective eater <span class="muted small">- only food ticked for ${p.name || "them"} counts</span></span>
               </label>
+              <label class="check inline-check">
+                <input type="checkbox" .checked=${this._needsCollecting(p)} @change=${(e) => { p.needs_collecting = e.target.checked; dirty(); }} />
+                <span>Needs collecting <span class="muted small">- from school or a carer; gets a child's card</span></span>
+              </label>
               <span class="grow"></span>
               ${this._coverageChips(p, [["kcal", "Food", "mdi:food-variant"], ["water_l", "Water", "mdi:water"]])}
             </div>
@@ -1598,12 +1602,45 @@ class ReadinessPanel extends LitElement {
     return this._meta.plan_templates || {};
   }
 
-  _kids() {
-    return this._s.household.people.filter((p) => ["child", "toddler", "infant"].includes(p.age_band));
+  _regionNote() {
+    const region = this._meta.region;
+    if (!region) return nothing;
+    const rep = this._meta.region_report;
+    const names = (xs) => (xs || []).filter(Boolean).join(", ");
+    return html`<p class="muted small">
+      Region: <b>${region.name}</b> (emergency ${region.emergency}, cash in ${region.currency_symbol}). Change it under
+      Settings → Devices &amp; services → Readiness → Configure.
+      ${rep
+        ? html`<br />Switched from ${rep.from || "no region"} to ${rep.to}.
+            ${rep.added?.length ? html`Added: ${names(rep.added)}.` : nothing}
+            ${rep.removed?.length ? html`Removed: ${names(rep.removed)}.` : nothing}
+            ${rep.kept?.length ? html`Kept as you had them: ${names(rep.kept)}.` : nothing}`
+        : nothing}
+    </p>`;
   }
 
+  _hours(h) {
+    return h >= 48 && h % 24 === 0 ? `${h / 24} days` : `${h} h`;
+  }
+
+  _emergency() {
+    return this._meta.region?.emergency || "112";
+  }
+
+  _kids() {
+    return this._s.household.people.filter((p) => this._needsCollecting(p));
+  }
+
+  // Someone who is collected rather than finding their own way: under-11s by default, a teen (or anyone) when ticked
+  _needsCollecting(p) {
+    return p.needs_collecting ?? ["child", "toddler", "infant"].includes(p.age_band);
+  }
+
+  // Every child by name: "Ana", "Ana and Rui", "Ana, Rui and Sofia"
   _child() {
-    return this._kids()[0]?.name || "the children";
+    const names = this._kids().map((k) => k.name).filter(Boolean);
+    if (!names.length) return "the children";
+    return names.length === 1 ? names[0] : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
   }
 
   _subst(text) {
@@ -1617,10 +1654,13 @@ class ReadinessPanel extends LitElement {
     plan.home ??= { address: "", notes: "" };
     for (const key of ["numbers", "circle", "places", "plans", "locations"]) plan[key] ??= [];
     plan.muster ??= clone(this._tmpl().muster || {});
+    plan.radio ??= this._tmpl().radio || "";
     const m = plan.muster;
     m.pickups ??= [];
     m.checkins ??= { start: "10:00", end: "18:00", every_hours: 4, window_min: 15 };
-    for (const key of ["contact", "signal_rules", "do_not", "reach_999"]) m[key] ??= [];
+    if (m.reach_999 && !m.reach_emergency) m.reach_emergency = m.reach_999; // renamed in 1.4
+    delete m.reach_999;
+    for (const key of ["contact", "signal_rules", "do_not", "reach_emergency"]) m[key] ??= [];
     return plan;
   }
 
@@ -1705,12 +1745,13 @@ class ReadinessPanel extends LitElement {
             <button @click=${() => this._resetDraft()}>Discard</button>
             <button class="primary" @click=${() => this._savePlan()}>Save</button></div>`
         : nothing}
+      ${this._regionNote()}
       <div class="card callout">
         <ha-icon icon="mdi:printer"></ha-icon>
         <div class="grow">
           <b>Keep paper copies.</b> In a real emergency Home Assistant, phones and the internet may all be down.
           Print the household plan for home and the grab bags, contact sheets for family and friends, and wallet cards
-          for everyone, including ${this._child()}'s school bag.
+          for everyone, and one for each child's bag.
           ${saved ? nothing : html`<br /><span class="warn-text">Save your changes before printing.</span>`}
         </div>
         <div class="col gap">
@@ -1728,7 +1769,7 @@ class ReadinessPanel extends LitElement {
       <div class="card">
         <h3>Where things are</h3>
         ${plan.locations.map((row, i) => html`<div class="row gap">
-            <input class="half" placeholder="What (stopcock, fuse board, oil valve…)" .value=${row.label || ""} @input=${(e) => { row.label = e.target.value; dirty(); }} />
+            <input class="half" placeholder="What (water valve, fuse box, grab bag…)" .value=${row.label || ""} @input=${(e) => { row.label = e.target.value; dirty(); }} />
             <input class="grow" placeholder="Where" .value=${row.value || ""} @input=${(e) => { row.value = e.target.value; dirty(); }} />
             <button class="icon subtle" @click=${() => { plan.locations.splice(i, 1); dirty(); }}><ha-icon icon="mdi:close"></ha-icon></button>
           </div>`)}
@@ -1798,10 +1839,11 @@ class ReadinessPanel extends LitElement {
     const set = (n, key) => (e) => { n[key] = e.target.value; dirty(); };
     return html`<div class="card">
       <h3>Important numbers & addresses</h3>
-      ${plan.numbers.map((n, i) => html`<div class="row wrap gap number-row">
-        <input class="grow" placeholder="Who or what" .value=${n.label || ""} @input=${set(n, "label")} />
-        <input class="phone" type="tel" placeholder="Phone" .value=${n.phone || ""} @input=${set(n, "phone")} />
-        <input class="grow" placeholder="Address, policy number…" .value=${n.address || ""} @input=${set(n, "address")} />
+      <p class="muted small">Address or policy number only where it helps: a school, the health centre, the insurer.</p>
+      ${plan.numbers.map((n, i) => html`<div class="num-row">
+        <input class="nr-label" placeholder="Who or what" .value=${n.label || ""} @input=${set(n, "label")} />
+        <input class="nr-phone" type="tel" placeholder="Phone" .value=${n.phone || ""} @input=${set(n, "phone")} />
+        <input class="nr-addr" placeholder="Address or policy number (optional)" .value=${n.address || ""} @input=${set(n, "address")} />
         <button class="icon subtle" title="Remove" @click=${() => { plan.numbers.splice(i, 1); dirty(); }}><ha-icon icon="mdi:close"></ha-icon></button>
       </div>`)}
       <div class="chips">
@@ -1923,8 +1965,10 @@ class ReadinessPanel extends LitElement {
       <p class="small"><b>Check-in times:</b> ${times.join(" · ") || "-"}</p>
       ${this._textList(m.signal_rules, dirty, { add: "Add a rule" })}
 
-      <h4>How we reach 999 from home</h4>
-      ${this._textList(m.reach_999, dirty, { add: "Add a way" })}
+      <label>Radio for official news<input .value=${plan.radio || ""} placeholder="Station and FM frequency" @input=${(e) => { plan.radio = e.target.value; dirty(); }} /></label>
+
+      <h4>How we reach ${this._emergency()} from home</h4>
+      ${this._textList(m.reach_emergency, dirty, { add: "Add a way" })}
 
       <h4>Never</h4>
       ${this._textList(m.do_not, dirty, { add: "Add a rule" })}
@@ -1941,6 +1985,7 @@ class ReadinessPanel extends LitElement {
     return {
       power: "mdi:power-plug-off", flood: "mdi:home-flood", weather: "mdi:weather-snowy-heavy", evacuate: "mdi:exit-run",
       shelter: "mdi:home-lock", separated: "mdi:account-multiple-outline", medical: "mdi:hospital-box",
+      earthquake: "mdi:home-alert", tsunami: "mdi:waves", wildfire: "mdi:fire",
     }[type] || "mdi:clipboard-list-outline";
   }
 
@@ -1948,7 +1993,8 @@ class ReadinessPanel extends LitElement {
     const templates = this._tmpl().plans || [];
     const types = {
       power: "Power cut", flood: "Flooding", weather: "Severe weather", evacuate: "Leave the house",
-      shelter: "Go in, stay in", separated: "Separated", medical: "Medical", other: "Other",
+      shelter: "Go in, stay in", separated: "Separated", medical: "Medical",
+      earthquake: "Earthquake", tsunami: "Tsunami", wildfire: "Wildfire", other: "Other",
     };
     const places = (plan.places || []).filter((p) => p.name).map((p) => p.name);
     return html`<div class="card">
@@ -2013,6 +2059,8 @@ class ReadinessPanel extends LitElement {
                   <label>Who
                     <select @change=${set(st, "who")}>${who.map(([v, l]) => html`<option value=${v} ?selected=${(st.who || "everyone") === v}>${l}</option>`)}</select></label>
                   <label>When<input .value=${st.when || ""} placeholder="e.g. straight away, by dark" @input=${set(st, "when")} /></label>
+                  <label>Remind me after (hours)<input type="number" min="0" step="1" placeholder="Straight away"
+                    .value=${st.after_hours ?? ""} @input=${(e) => { st.after_hours = e.target.value === "" ? null : Number(e.target.value); dirty(); }} /></label>
                   <label class="span2">Does what<textarea rows="2" .value=${st.do || ""} @input=${set(st, "do")}></textarea></label>
                   <label class="span2">Where<input list="rd-places" .value=${st.where || ""} @input=${set(st, "where")} /></label>
                 </div>
@@ -2047,14 +2095,31 @@ class ReadinessPanel extends LitElement {
 
   // ------------------------------------------------------------------ print-outs
 
+  // Every printout is a light paper page, whatever the theme or the phone's dark mode
+  _doc(title, css, body) {
+    return `<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light only">
+<title>${esc(title)}</title><style>:root{color-scheme:light only}html,body{background:#fff;color:#111}
+${css}
+@media screen and (max-width:600px){body{margin:14px}.cols{columns:1}table{font-size:12px}}</style></head><body>${body}</body></html>`;
+  }
+
+  // Household plan and contact sheets: same look as the wallet cards and the printed kids' cards
   _printCss() {
-    return `body{font:13px/1.45 -apple-system,Segoe UI,Roboto,sans-serif;margin:24px;color:#111}h1{margin:0 0 4px;font-size:22px}
-h2{border-bottom:2px solid #166e5a;margin:18px 0 6px;font-size:15px;color:#166e5a}h3{margin:12px 0 4px;font-size:14px}
-table{border-collapse:collapse;width:100%}td,th{border:1px solid #ccc;padding:4px 6px;text-align:left;vertical-align:top}th{background:#eef4f2}
-ul,ol{margin:4px 0;padding-left:20px}.muted{color:#666}.rule{border:2px solid #166e5a;padding:8px 10px;border-radius:6px;font-weight:600;margin:6px 0}
-.cols{columns:2;column-gap:24px}.page{break-after:page}.page:last-child{break-after:auto}
-.box{border:1px solid #999;border-radius:6px;padding:8px 10px;margin-top:8px;line-height:2.2}
-@media print{body{margin:10mm}h2,h3{break-after:avoid}}`;
+    const ink = "#1F2C66";
+    const head = `"Jost","Futura","Avenir Next","Century Gothic","Segoe UI",sans-serif`;
+    return `body{font:12.5px/1.5 "Libre Caslon Text",Georgia,"Times New Roman",serif;margin:24px;color:${ink};
+-webkit-print-color-adjust:exact;print-color-adjust:exact}
+h1{margin:0 0 6px;background:${ink};color:#fff;padding:8px 12px;font:800 20px/1.15 ${head};text-transform:uppercase;letter-spacing:.03em}
+h2{margin:20px 0 8px;padding-bottom:3px;border-bottom:2px solid ${ink};font:800 14px/1.2 ${head};text-transform:uppercase;letter-spacing:.04em}
+h3{margin:12px 0 4px;font:700 12px/1.2 ${head};text-transform:uppercase;letter-spacing:.04em}
+table{border-collapse:collapse;width:100%}td,th{border:1px solid ${ink};padding:4px 6px;text-align:left;vertical-align:top}
+th{background:${ink};color:#fff;font:700 10.5px/1.2 ${head};text-transform:uppercase;letter-spacing:.04em}
+ul,ol{margin:4px 0;padding-left:20px}li{margin:2px 0}.muted{color:#55607f;font-style:italic}
+.rule{border:2.5px solid ${ink};padding:8px 10px;margin:6px 0;font:700 13px/1.35 ${head}}
+.cols{columns:2;column-gap:24px}.kit{break-inside:avoid;margin-bottom:8px}.kit ul{list-style:none;padding-left:4px}.page{break-after:page}.page:last-child{break-after:auto}
+.box{border:1.5px solid ${ink};padding:8px 10px;margin-top:8px;line-height:2.4}
+@media print{body{margin:10mm}h2,h3{break-after:avoid}tr{break-inside:avoid}}`;
   }
 
   _musterHtml(plan) {
@@ -2079,38 +2144,56 @@ ${li([
       ...(m.contact || []).map(esc),
       ...(relay ? [`<b>Relay contact:</b> ${esc(relay.name)} ${esc(relay.phone || "")}${relay.alt_phone ? ` / ${esc(relay.alt_phone)}` : ""}`] : []),
       ...(m.message_format ? [`<b>Every message says:</b> ${esc(m.message_format)}`] : []),
+      ...(plan.radio ? [`<b>Radio:</b> ${esc(plan.radio)}`] : []),
     ])}
 ${times.length || signal.length ? `<h3>Signal spot and check-ins</h3>
 ${times.length ? `<p><b>Check-in times:</b> ${times.join(" · ")} (${esc(m.checkins?.window_min || 15)} minutes each)</p>` : ""}
 ${li(signal.map((p) => `<b>${esc(p.name)}</b>${p.network ? ` (${esc(p.network)})` : ""}${p.notes ? ` - ${esc(p.notes)}` : ""}`))}
 ${li((m.signal_rules || []).map(esc))}` : ""}
-${(m.reach_999 || []).length ? `<h3>How we reach 999 from home</h3>${li(m.reach_999.map(esc))}` : ""}
+${(m.reach_emergency || []).length ? `<h3>How we reach ${esc(this._emergency())} from home</h3>${li(m.reach_emergency.map(esc))}` : ""}
 ${(m.do_not || []).length ? `<h3>Never</h3>${li(m.do_not.map(esc))}` : ""}`;
+  }
+
+  // A printed table without columns that are empty on every row
+  _table(rows, headers = null) {
+    const blank = (c) => !String(c ?? "").replace(/<br>|&nbsp;|-/g, "").trim();
+    const width = Math.max(headers?.length || 0, ...rows.map((r) => r.length));
+    const keep = [...Array(width).keys()].filter((i) => rows.some((r) => !blank(r[i])));
+    if (!rows.length || !keep.length) return "";
+    const head = headers ? `<tr>${keep.map((i) => `<th>${headers[i]}</th>`).join("")}</tr>` : "";
+    return `<table>${head}${rows.map((r) => `<tr>${keep.map((i) => `<td>${r[i] ?? ""}</td>`).join("")}</tr>`).join("")}</table>`;
   }
 
   _plansHtml(plan) {
     return (plan.plans || []).map((pl) => `<h3>${esc(pl.title)}</h3>${pl.when ? `<p class="muted">When: ${esc(pl.when)}</p>` : ""}
-<table><tr><th>Who</th><th>Does</th><th>Where</th><th>When</th><th>If not possible</th></tr>
-${pl.steps.map((st) => `<tr><td>${esc(this._whoLabel(st.who, plan))}</td><td>${esc(st.do)}</td><td>${esc(st.where || "")}</td><td>${esc(st.when || "")}</td>
-<td>${(st.fallbacks || []).map((f, i) => `${String.fromCharCode(97 + i)}) ${esc(f)}`).join("<br>")}</td></tr>`).join("")}</table>
+${this._table(pl.steps.map((st) => [esc(this._whoLabel(st.who, plan)), esc(st.do), esc(st.where || ""),
+  [st.after_hours ? `<b>After ${esc(this._hours(st.after_hours))}</b>` : "", esc(st.when || "")].filter(Boolean).join("<br>"),
+  (st.fallbacks || []).map((f, i) => `${String.fromCharCode(97 + i)}) ${esc(f)}`).join("<br>")]),
+  ["Who", "Does", "Where", "When", "If not possible"])}
 ${(pl.do_not || []).length ? `<ul>${pl.do_not.map((d) => `<li><b>Never:</b> ${esc(d)}</li>`).join("")}</ul>` : ""}`).join("");
   }
 
   _numbersHtml(plan) {
-    const rows = [
-      ...(plan.home?.address ? [["<b>Home</b>", "", `${esc(plan.home.address)}${plan.home.notes ? `<br><span class="muted">${esc(plan.home.notes)}</span>` : ""}`]] : []),
-      ...(plan.numbers || []).map((n) => [esc(n.label), esc(n.phone || ""), esc(n.address || "")]),
-    ];
-    return rows.length ? `<table>${rows.map((r) => `<tr><td>${r[0]}</td><td><b>${r[1]}</b></td><td>${r[2]}</td></tr>`).join("")}</table>` : "";
+    const home = plan.home?.address
+      ? `<p><b>Home:</b> ${esc(plan.home.address)}${plan.home.notes ? ` <span class="muted">· ${esc(plan.home.notes)}</span>` : ""}</p>`
+      : "";
+    const rows = (plan.numbers || []).filter((n) => n.label || n.phone || n.address).map((n) => [
+      `${esc(n.label)}${n.address ? `<br><span class="muted">${esc(n.address)}</span>` : ""}`,
+      n.phone ? `<b style="white-space:nowrap">${esc(n.phone)}</b>` : "",
+    ]);
+    return home + this._table(rows);
   }
 
   _circleHtml(plan) {
     const roles = this._tmpl().roles || {};
     const rows = plan.circle || [];
     return rows.length
-      ? `<table>${rows.map((p) => `<tr><td><b>${esc(p.name)}</b>${p.relationship ? `<br><span class="muted">${esc(p.relationship)}</span>` : ""}</td>
-<td>${esc(p.phone || "")}${p.alt_phone ? `<br>${esc(p.alt_phone)}` : ""}</td><td>${esc(p.address || "")}</td>
-<td>${(p.roles || []).map((r) => esc(this._subst(roles[r]?.label || r))).join(", ")}${p.notes ? `<br><span class="muted">${esc(p.notes)}</span>` : ""}</td></tr>`).join("")}</table>`
+      ? this._table(rows.map((p) => [
+          `<b>${esc(p.name)}</b>${p.relationship ? `<br><span class="muted">${esc(p.relationship)}</span>` : ""}`,
+          [p.phone, p.alt_phone].filter(Boolean).map((x) => `<span style="white-space:nowrap">${esc(x)}</span>`).join("<br>"),
+          esc(p.address || ""),
+          `${(p.roles || []).map((r) => esc(this._subst(roles[r]?.label || r))).join(", ")}${p.notes ? `<br><span class="muted">${esc(p.notes)}</span>` : ""}`,
+        ]))
       : "";
   }
 
@@ -2135,34 +2218,33 @@ ${(pl.do_not || []).length ? `<ul>${pl.do_not.map((d) => `<li><b>Never:</b> ${es
     const section = (title, body) => (body && body.trim() ? `<h2>${title}</h2>${body}` : "");
     const list = (rows) => (rows.length ? `<ul>${rows.map((x) => `<li>${x}</li>`).join("")}</ul>` : "");
     const phones = (p) => [p.phone, p.alt_phone].filter(Boolean).map(esc).join("<br>");
-    return `<!doctype html><html><head><meta charset="utf-8"><title>Household emergency plan</title>
-<style>${this._printCss()}</style></head><body>
+    return this._doc("Household emergency plan", this._printCss(), `
 <h1>${esc(plan.household_name || "Household")} emergency plan</h1>
+<div class="rule">Emergency: ${esc(this._emergency())}${plan.radio ? ` · Radio: ${esc(plan.radio)}` : ""}</div>
 <div class="muted">Printed ${today()} · target ${r.target_days} days · ${fmt(r.days_covered)} days covered</div>
+${section("Important numbers &amp; addresses", this._numbersHtml(plan))}
 ${section("If we're separated", this._musterHtml(plan))}
 ${section("Action plans", this._plansHtml(plan))}
-${section("Important numbers &amp; addresses", this._numbersHtml(plan))}
-${section("Us", `<table>${people.map((p) => `<tr><td><b>${esc(p.name)}</b></td><td>${phones(p) || "-"}</td><td>${this._personLines(p).join("<br>") || "-"}</td></tr>`).join("")}</table>`)}
+${section("Us", this._table(people.map((p) => [`<b>${esc(p.name)}</b>`, phones(p), this._personLines(p).join("<br>")])))}
 ${section("Family &amp; friends", this._circleHtml(plan))}
 ${section("Where things are", list((plan.locations || []).map((l) => `<b>${esc(l.label)}:</b> ${esc(l.value)}`)))}
-${section("Stock by location", `<div class="cols">${Object.entries(byLoc).map(([loc, rows]) => `<b>${esc(loc)}</b>${list(rows)}`).join("")}</div>`)}
-${section("Daily needs", `<table>${r.requirements.filter((q) => q.daily && q.active).map((q) => `<tr><td>${esc(q.name)}</td><td>${fmt(q.daily, 2)} ${esc(q.unit)} per day</td><td>${fmt(q.days)} days in stock</td></tr>`).join("")}</table>`)}
+${section("Stock by location", !Object.keys(byLoc).length ? "" : `<div class="cols">${Object.entries(byLoc).map(([loc, rows]) => `<b>${esc(loc)}</b>${list(rows)}`).join("")}</div>`)}
+${section("Daily needs", this._table(r.requirements.filter((q) => q.daily && q.active).map((q) => [esc(q.name), `${fmt(q.daily, 2)} ${esc(q.unit)} per day`, q.have > 0 ? `${fmt(q.days)} days in stock` : ""]), ["Need", "Per day", "In stock"]))}
 ${section("Cars", (r.vehicles || []).length ? list([
   ...r.vehicles.map((v) => `<b>${esc(v.name)}</b>: ${fmt(v.level, 0)}% when printed${v.range_km !== null && v.range_km !== undefined ? ` (${fmt(v.range_km, 0)} km)` : ""}. ${v.v2l ? `Can run appliances via V2L - set the discharge limit to ${fmt(v.reserve_pct, 0)}%.` : "USB/12 V sockets for phones and power banks (car must be on)."} Keep ${fmt(v.reserve_pct, 0)}% for driving.`),
   "When severe weather is forecast, charge the cars fully.",
   "V2L: plug appliances into the adapter with an outdoor-rated lead. Never feed the house wiring through a socket - only through a changeover switch fitted by an electrician.",
 ]) : "")}
-${section("Kits", s.kits.map((k) => `<b>${esc(k.name)}</b>${list(k.items.map((i) => `${i.packed ? "☑" : "☐"} ${esc(i.name)}`))}`).join(""))}
+${section("Kits", s.kits.length ? `<p class="muted">☑ packed when printed · ☐ still missing</p><div class="cols">${s.kits.map((k) => `<div class="kit"><b>${esc(k.name)}</b>${list(k.items.map((i) => `${i.packed ? "☑" : "☐"} ${esc(i.name)}`))}</div>`).join("")}</div>` : "")}
 ${section("Notes", plan.notes ? `<p>${esc(plan.notes).replace(/\n/g, "<br>")}</p>` : "")}
 ${section("During an outage", list([
   "Keep fridge and freezer shut: fridge ~4 h, full freezer ~48 h.",
   "Eat fridge food first, then freezer, then long-life stock.",
   `Water ration: ${fmt(r.requirements.find((q) => q.key === "water_l")?.daily, 1)} L per day for the household.`,
-  "Listen to local radio for instructions. Save phone battery: low-power mode, check in at set times.",
+  `${plan.radio ? `Radio for official news: ${esc(plan.radio)}.` : "Listen to local radio for instructions."} Save phone battery: low-power mode, check in at set times.`,
   "Never use barbecues, camping stoves or generators indoors (carbon monoxide).",
   "Check on neighbours, especially older people.",
-]))}
-</body></html>`;
+]))}`);
   }
 
   _openSheets() {
@@ -2217,7 +2299,7 @@ ${section("During an outage", list([
 <h1>${esc(name)}: emergency contact sheet</h1>
 <div class="muted">${who ? `For ${esc(who.name)} · ` : ""}Printed ${today()} · please keep it somewhere you'll find it</div>
 <h2>How to reach us</h2>
-<table>${s.household.people.map((p) => `<tr><td><b>${esc(p.name)}</b></td><td>${phones(p) || "-"}</td></tr>`).join("")}
+<table>${s.household.people.filter((p) => phones(p)).map((p) => `<tr><td><b>${esc(p.name)}</b></td><td>${phones(p)}</td></tr>`).join("")}
 ${plan.home?.address ? `<tr><td><b>Home</b></td><td>${esc(plan.home.address)}${plan.home.notes ? `<br><span class="muted">${esc(plan.home.notes)}</span>` : ""}</td></tr>` : ""}</table>
 <p><b>Text rather than call</b>: texts get through when calls don't.${times.length ? ` We check messages at <b>${times.join(" · ")}</b>, so send before then.` : ""}</p>
 ${relay && relay.id !== who?.id ? `<p>If you can't reach us, text <b>${esc(relay.name)}</b> ${esc(relay.phone || "")}. They pass messages on for us.</p>` : ""}
@@ -2232,7 +2314,7 @@ ${medical}
 </div>`;
     };
     const pages = [...(plan.circle || []).filter((c) => d.picked.includes(c.id)).map(page), ...(d.blank ? [page(null)] : [])];
-    return `<!doctype html><html><head><meta charset="utf-8"><title>Contact sheets</title><style>${this._printCss()}</style></head><body>${pages.join("")}</body></html>`;
+    return this._doc("Contact sheets", this._printCss(), pages.join(""));
   }
 
   _walletHtml() {
@@ -2246,43 +2328,119 @@ ${medical}
     const short = (a) => String(a || "").split(/\n|,/)[0].trim().slice(0, 42);
     const cards = [
       ...s.household.people.map((p) => ({ title: p.name })),
-      ...this._kids().map((p) => ({ title: `${p.name}: school bag`, child: true })),
+      ...this._kids().map((p) => ({ title: `${p.name}: school bag`, child: true, kid: p })),
     ];
     const card = (c) => `<div class="wcard">
-<div class="ch">${esc(plan.household_name || "Emergency card")} · ${esc(c.title)}</div>
-<div class="wr">${c.child ? "Stay with your teacher. Only go with:" : "Don't look for anyone. Go to the next place:"}</div>
+<div class="ch"><span>${esc(c.title)}</span><i>${esc(plan.household_name || "Emergency card")}</i></div>
+<div class="mid"><div class="wr">${c.child ? "Stay with your teacher. Only go with:" : "Don't look for anyone. Go to the next place:"}</div>
 ${c.child
-  ? `<div>${esc([...s.household.people.filter((p) => !this._kids().includes(p)).map((p) => p.name), ...(plan.circle || []).filter((x) => (x.roles || []).includes("collect")).map((x) => x.name)].join(", "))}</div>`
+  ? this._collectors(plan, c.kid).map((x) => `<div class="ln"><b>${esc(x.name)}</b>${x.phone ? ` ${esc(x.phone)}` : ""}</div>`).join("")
   : `<ol>${rally.map((p) => `<li><b>${esc(p.name)}</b> ${esc(short(this._placeAddress(plan, p)))}</li>`).join("")}</ol>`}
-<div>${s.household.people.filter((p) => p.phone && !this._kids().includes(p)).map((p) => `${esc(p.name)} <b>${esc(p.phone)}</b>`).join(" · ")}</div>
-${relay ? `<div>Relay: ${esc(relay.name)} <b>${esc(relay.phone || "")}</b></div>` : ""}
-${!c.child && times.length ? `<div>Check-ins ${times.join(" · ")}${signal ? ` at ${esc(signal.name)}` : ""}</div>` : ""}
-<div><b>999</b> emergency${plan.home?.address ? ` · Home: ${esc(short(plan.home.address))}` : ""}</div>
+${c.child ? "" : `<div class="ln">${s.household.people.filter((p) => p.phone && !this._kids().includes(p)).map((p) => `${esc(p.name)} <b>${esc(p.phone)}</b>`).join(" · ")}</div>`}
+${relay ? `<div class="ln">Relay: ${esc(relay.name)} <b>${esc(relay.phone || "")}</b></div>` : ""}
+${!c.child && plan.radio ? `<div class="ln one">Radio: ${esc(plan.radio)}</div>` : ""}
+${!c.child && times.length ? `<div class="ln">Check-ins ${times.join(" · ")}${signal ? ` at ${esc(signal.name)}` : ""}</div>` : ""}
+</div><div class="ft"><i>${plan.home?.address ? `Home: ${esc(short(plan.home.address))}` : "Emergency"}</i><b>${esc(this._emergency())}</b></div>
 </div>`;
-    return `<!doctype html><html><head><meta charset="utf-8"><title>Wallet cards</title><style>
-body{font:8pt/1.3 -apple-system,Segoe UI,Roboto,sans-serif;margin:10mm;color:#111}
-.cards{display:flex;flex-wrap:wrap;gap:4mm}.wcard{width:85mm;height:55mm;box-sizing:border-box;border:1px dashed #888;border-radius:3mm;padding:3mm 3.5mm;overflow:hidden;break-inside:avoid}
-.wcard ol{margin:1mm 0;padding-left:4mm}.ch{font-weight:700;color:#166e5a;font-size:8.5pt;margin-bottom:1mm}.wr{font-weight:700;margin:1mm 0}
-p{margin:0 0 4mm}</style></head><body>
-<p>Cut out along the dashed lines. One for each wallet or phone case, and one for ${esc(this._child())}'s school bag.</p>
-<div class="cards">${cards.map(card).join("")}</div></body></html>`;
+    // Same look as the household's printed kids' cards: navy ink, a solid header band, a big emergency number
+    const ink = "#1F2C66";
+    const head = `"Jost","Futura","Avenir Next","Century Gothic","Segoe UI",sans-serif`;
+    return this._doc("Wallet cards", `body{font:7.5pt/1.3 "Libre Caslon Text",Georgia,"Times New Roman",serif;margin:10mm;color:${ink};
+-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.cards{display:flex;flex-wrap:wrap;gap:4mm}
+.wcard{width:85.6mm;height:54mm;box-sizing:border-box;border:1px dashed #999;padding:2.4mm 3.2mm;overflow:hidden;break-inside:avoid;
+display:flex;flex-direction:column;gap:1mm;background:#fff}
+.ch{background:${ink};color:#fff;padding:.8mm 2mm;display:flex;justify-content:space-between;align-items:baseline;gap:2mm}
+.ch span{font:800 9.5pt/1.1 ${head};text-transform:uppercase;letter-spacing:.03em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ch i{font-size:7pt;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wr{font:700 7pt/1.2 ${head};text-transform:uppercase;letter-spacing:.04em;border-bottom:1px solid ${ink};padding-bottom:.6mm}
+.wcard ol{margin:0;padding-left:4mm}.who{font-weight:700}
+.ln{border-bottom:.5px solid ${ink};padding-bottom:.4mm}.one{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ft{flex-shrink:0}
+.mid{flex:1;min-height:0;overflow:hidden;display:flex;flex-direction:column;gap:1mm}
+.ft{display:flex;justify-content:space-between;align-items:center;border-top:1.5px solid ${ink};padding-top:.6mm}
+.ft i{font-size:7pt}.ft b{font:800 13pt/1 ${head}}
+p{margin:0 0 4mm}
+@media screen and (max-width:600px){body{font-size:9pt}.wcard{width:100%;height:auto;min-height:54mm}}`,
+      `<p>Cut out along the dashed lines. One for each wallet or phone case, and one for each child's bag.</p>
+<div class="cards">${cards.map(card).join("")}</div>`);
+  }
+
+  // Pop-up windows are blocked or open in dark mode in the Home Assistant app, so the
+  // printout is shown in a light preview inside the panel and printed from there.
+  // Everyone a child may go with: the household's adults, anyone marked "can collect", and the child's backup collector
+  _collectors(plan, kid) {
+    const out = [];
+    const add = (p) => { if (p?.name && !out.some((x) => x.name === p.name)) out.push({ name: p.name, phone: p.phone || p.alt_phone || "" }); };
+    this._s.household.people.filter((p) => !this._needsCollecting(p)).forEach(add);
+    (plan.circle || []).filter((x) => (x.roles || []).includes("collect")).forEach(add);
+    (plan.muster?.pickups || []).filter((pk) => pk.who_id === kid?.id).forEach((pk) => add((plan.circle || []).find((x) => x.id === pk.backup_id)));
+    return out;
   }
 
   _print(content) {
-    const w = window.open("", "_blank");
-    if (!w) return this._notify("Allow pop-ups to print");
-    w.document.write(content);
-    w.document.close();
-    w.focus();
-    setTimeout(() => w.print(), 300);
+    const title = /<title>(.*?)<\/title>/.exec(content)?.[1] || "Printout";
+    const d = { type: "preview", content, title, url: null };
+    this._dialog = d;
+    // A private link Home Assistant serves for 10 minutes: the phone's own browser can print, save as PDF and share
+    this.hass.callWS({ type: "readiness/printout", html: content })
+      .then((res) => {
+        const u = new URL(res.url, location.origin);
+        // In the Android app a plain link opens inside the app; an intent link hands it to the phone's browser
+        d.url = this._inApp() && /Android/i.test(navigator.userAgent)
+          ? `intent://${u.host}${u.pathname}${u.search}#Intent;scheme=${u.protocol.replace(":", "")};action=android.intent.action.VIEW;end`
+          : u.href;
+        this.requestUpdate();
+      })
+      .catch(() => { d.url = ""; this.requestUpdate(); });
+  }
+
+  _inApp() {
+    // The panel can sit in a frame, so also ask the parent window; hass.auth.external is set by the companion apps
+    const wins = [window, window.parent, window.top].filter(Boolean);
+    const bridge = wins.some((w) => { try { return w.externalApp || w.webkit?.messageHandlers?.getExternalAuth; } catch (e) { return false; } });
+    return Boolean(this.hass?.auth?.external || bridge || /Home ?Assistant\//i.test(navigator.userAgent));
+  }
+
+  _printFrame() {
+    const frame = this.renderRoot.querySelector("iframe.preview-frame");
+    try {
+      frame.contentWindow.focus();
+      frame.contentWindow.print();
+    } catch (err) {
+      this._notify("This browser can't print from here. Save the file and print that.");
+    }
+  }
+
+  _previewDialog(d) {
+    const name = d.title.toLowerCase().replace(/[^a-z0-9]+/g, "-");
+    return html`
+      <div class="row gap preview-bar">
+        <h2 class="grow">${d.title}</h2>
+        <button @click=${() => (this._dialog = null)}>Close</button>
+        ${this._inApp()
+          ? nothing
+          : html`<button @click=${() => this._download(d.content, name)}><ha-icon icon="mdi:download"></ha-icon>Save file</button>
+              <button @click=${() => this._printFrame()}><ha-icon icon="mdi:printer"></ha-icon>Print</button>`}
+        ${d.url
+          ? html`<a class="button primary" href=${d.url} target="_blank" rel="noopener"><ha-icon icon="mdi:open-in-new"></ha-icon>Open in browser</a>`
+          : html`<button class="primary" disabled>${d.url === "" ? "Couldn't prepare the link" : "Preparing link…"}</button>`}
+      </div>
+      ${this._inApp()
+        ? html`<p class="muted small">Opens in your phone's browser. Print from there, or share or save it as a PDF. The link works for 10 minutes.</p>`
+        : html`<p class="muted small">If Print or Save file does nothing here, use Open in browser: it opens the printout on its own page for 10 minutes.</p>`}
+      <iframe class="preview-frame" title=${d.title} .srcdoc=${d.content}></iframe>`;
   }
 
   _download(content, name) {
+    if (this._inApp()) return this._print(content); // the app can't download: open it in the phone's browser instead
     const blob = new Blob([content], { type: "text/html" });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
     a.download = `${name}-${today()}.html`;
+    a.style.display = "none";
+    document.body.appendChild(a);
     a.click();
+    a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   }
 
@@ -2382,9 +2540,10 @@ p{margin:0 0 4mm}</style></head><body>
       ${active
         ? html`${active.steps.map((st) => html`<label class="check plan-step">
               <input type="checkbox" .checked=${(o.done || []).includes(st.id)} @change=${(e) => this._apply("outage.step", { step_id: st.id, done: e.target.checked })} />
-              <span><b>${this._whoLabel(st.who, plan)}:</b> ${st.do}${st.where ? html` <span class="muted">(${st.where})</span>` : nothing}${st.when ? html` <span class="muted">· ${st.when}</span>` : nothing}
+              <span>${st.after_hours ? html`<span class=${(o.steps_due || []).some((d) => d.id === st.id) ? "pill due" : "pill"}>${this._hours(st.after_hours)}</span> ` : nothing}<b>${this._whoLabel(st.who, plan)}:</b> ${st.do}${st.where ? html` <span class="muted">(${st.where})</span>` : nothing}${st.when ? html` <span class="muted">· ${st.when}</span>` : nothing}
                 ${st.fallbacks?.length ? html`<br /><span class="muted small">If not: ${st.fallbacks.map((f, i) => `${String.fromCharCode(97 + i)}) ${f}`).join("  ")}</span>` : nothing}</span>
             </label>`)}
+            ${o.next_step ? html`<p class="small muted">Next: <b>${o.next_step.do}</b> at ${new Date(o.next_step.at).toLocaleString([], { weekday: "short", hour: "2-digit", minute: "2-digit" })}. Phones get a notification then.</p>` : nothing}
             ${(active.do_not || []).map((d) => html`<div class="small warn-text">✗ ${d}</div>`)}`
         : html`<p class="muted small">Pick an action plan to follow its steps here.</p>`}
       <div class="muster-summary small">
@@ -2432,12 +2591,13 @@ p{margin:0 0 4mm}</style></head><body>
     else if (d.type === "scan") body = this._scanDialog(d);
     else if (d.type === "assign") body = this._assignDialog(d);
     else if (d.type === "sheets") body = this._sheetsDialog(d);
+    else if (d.type === "preview") body = this._previewDialog(d);
     else if (d.type === "confirm")
       body = html`<h2>${d.text}</h2><div class="dialog-actions"><span class="grow"></span>
         <button @click=${() => (this._dialog = null)}>Cancel</button>
         <button class="primary" @click=${async () => { this._dialog = null; await d.fn(); }}>Yes</button></div>`;
     return html`<div class="scrim" @click=${(e) => { if (e.target === e.currentTarget) this._closeDialog(); }}>
-      <div class="dialog" role="dialog">${body}</div></div>`;
+      <div class="dialog dlg-${d.type}" role="dialog">${body}</div></div>`;
   }
 
   // ------------------------------------------------------------------ styles
@@ -2638,10 +2798,14 @@ p{margin:0 0 4mm}</style></head><body>
     .muster { border-color: var(--rd-accent); }
     .muster h3 { display: flex; gap: 8px; align-items: center; }
     .number-row { margin-bottom: 6px; }
+    .num-row { display: grid; grid-template-columns: minmax(0, 1.3fr) 140px minmax(0, 1fr) auto; gap: 8px; align-items: center; margin-bottom: 8px; }
+    .num-row .nr-label { font-weight: 600; }
     .inline-label { flex-direction: row; align-items: center; gap: 8px; margin-top: 6px; }
     .plan-pick { max-width: 320px; width: 100%; text-align: left; }
     .plan-step { flex-direction: row; align-items: flex-start; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--rd-line); color: var(--rd-text); font-size: 14px; }
     .plan-step input { width: 20px; height: 20px; margin-top: 2px; accent-color: var(--rd-accent); flex-shrink: 0; }
+    .pill { display: inline-block; font-size: 11px; line-height: 18px; padding: 0 7px; border-radius: 9px; border: 1px solid var(--rd-line); color: var(--rd-muted); }
+    .pill.due { background: var(--rd-warn); border-color: var(--rd-warn); color: #fff; }
     .muster-summary { margin-top: 10px; padding: 8px 10px; border-radius: 8px; background: var(--secondary-background-color, rgba(0,0,0,.04)); }
     .seg { display: inline-flex; border: 1px solid var(--rd-line); border-radius: 18px; overflow: hidden; }
     .seg-btn { border: 0; border-radius: 0; padding: 6px 14px; }
@@ -2660,6 +2824,12 @@ p{margin:0 0 4mm}</style></head><body>
     .inline-check input { width: 18px; height: 18px; accent-color: var(--rd-accent); }
     input.unit-in { width: 90px; }
     .dialog-actions { display: flex; gap: 8px; align-items: center; margin-top: 16px; flex-wrap: wrap; }
+    .dialog.dlg-preview { width: min(900px, 100%); height: 90dvh; display: flex; flex-direction: column; gap: 8px; overflow: hidden; }
+    .preview-bar { flex-wrap: wrap; }
+    a.button { display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px; border-radius: 18px; text-decoration: none; font: inherit; font-size: 14px;
+      background: var(--rd-accent); color: var(--text-primary-color, #fff); }
+    .preview-bar h2 { margin: 0; font-size: 18px; }
+    iframe.preview-frame { flex: 1; min-height: 0; width: 100%; border: 1px solid var(--rd-line); border-radius: 8px; background: #fff; color-scheme: light; }
     .savebar {
       position: sticky; top: 0; z-index: 2; display: flex; gap: 8px; align-items: center; padding: 10px 16px;
       background: var(--rd-card); border: 1px solid var(--rd-accent); border-radius: var(--rd-radius); box-shadow: 0 4px 12px rgba(0,0,0,.12);
@@ -2685,7 +2855,15 @@ p{margin:0 0 4mm}</style></head><body>
       .form-grid, .form-grid.three { grid-template-columns: 1fr; }
       .span2 { grid-column: auto; }
       .kit-head .bar-wrap, .kit-row .bar-wrap { width: 80px; }
-      .callout { flex-direction: column; text-align: center; }
+      .callout { flex-direction: column; align-items: stretch; text-align: left; }
+      .num-row { grid-template-columns: minmax(0, 1fr) 130px auto; padding-bottom: 8px; border-bottom: 1px solid var(--rd-line); }
+      .num-row .nr-addr { grid-column: 1 / -1; grid-row: 2; }
+      .callout > ha-icon { align-self: center; }
+      .callout .col button { width: 100%; justify-content: center; }
+      .dialog.dlg-preview { height: 100dvh; max-height: 100dvh; width: 100%; border-radius: 0; box-sizing: border-box;
+        padding: calc(env(safe-area-inset-top, 0px) + 12px) 12px calc(env(safe-area-inset-bottom, 0px) + 12px); }
+      .scrim:has(.dialog.dlg-preview) { padding: 0; }
+      .preview-bar h2 { font-size: 15px; flex-basis: 100%; }
       .inner { padding: 12px; }
       .tab span { display: none; }
       .tab.active span { display: inline; }

@@ -24,10 +24,18 @@ printable muster plan so everyone knows where to go if you're separated.
 - **Power.** Power banks, power stations and electric cars. Only the charge above a driving
   reserve counts, and a car only runs mains appliances if it has V2L.
 - **Kits.** Grab bags (per person, pets, hospital) and a car boot kit, with seasonal items.
+- **Regions.** Emergency numbers, wording, guidance profile and the cash currency come from a
+  region pack: United Kingdom, Portugal, or Europe (112) for other EU/EEA countries. New installs
+  pick the pack for Home Assistant's country and use its currency.
 - **Plan.** Important numbers, family and friends, a muster plan (where to go and in what
   order, who collects whom, signal spots and check-in times) and action plans for each kind of
-  emergency. Prints a household plan, contact sheets to hand out, and wallet cards.
+  emergency. Prints a household plan, contact sheets to hand out, and wallet cards. Each person
+  has a **Needs collecting** tick (on by default under 11): they get a child's wallet card listing
+  everyone who may collect them, with phone numbers.
 - **Outage mode.** Follow a plan as a checklist, log what you use, and send the plan to phones.
+  Plan steps can have a time ("after 6 hours", "after 3 days"); phones get a notification as each
+  one falls due. Templates include "Leave in 10 minutes" and "Staying in: hours to days", and region
+  packs add their own (Portugal: earthquake, tsunami, wildfire, flash flood).
 - **Home Assistant entities.** Sensors (days covered, score, each category, expiring, to sort),
   to-do lists (shopping, maintenance, each kit), a calendar, and notifications (daily alerts and
   a weekly digest).
@@ -52,6 +60,36 @@ Home Assistant 2026.8 or newer (tested on 2026.8.3).
 Copy `custom_components/readiness` into your Home Assistant `config/custom_components/`
 folder, restart Home Assistant and add the integration as above.
 
+## Region
+
+Go to **Settings → Devices & services → Readiness → Configure** and pick a **Region**. Its
+numbers and wording are copied into your plan once. Switching region later replaces only the
+numbers and muster wording you haven't edited, and the Plan tab lists what changed. The cash
+target uses Home Assistant's currency (**Settings → System → General**).
+
+Installs from before 1.4 keep the UK defaults until you choose a region.
+
+### Adding a country
+
+Add `custom_components/readiness/data/regions/<CODE>.json`:
+
+| Key | What it does |
+|---|---|
+| `code`, `name`, `countries` | Pack code, display name, and the Home Assistant country codes it covers |
+| `vars` | Fills `{emergency}`, `{non_urgent}` and `{report_power_cut}` in the plan templates |
+| `numbers`, `sources`, `number_suggestions` | Replace the base lists |
+| `muster` | Replaces individual muster keys, such as `reach_emergency` |
+| `currency`, `cash_per_person` | Fallback currency and cash target |
+| `default_profile`, `profile_by_country` | Guidance profile for new installs |
+
+## Printing
+
+Every printout opens in a preview inside the panel: a white page in any theme, sized for phones
+and for A4. In a browser, print it or save it as a file from there. The Home Assistant apps can't
+print or download from a panel, so the preview also offers **Open in browser**: Home Assistant
+serves the printout at a private link that works for 10 minutes, and the phone's browser can
+print it, save it as PDF or share it. On Android the link goes straight to the phone's browser.
+
 ## Notifications
 
 Go to **Settings → Devices & services → Readiness → Configure** to choose who gets
@@ -63,6 +101,8 @@ alert time, the weekly digest day and how far ahead to warn about expiry dates.
 - Everything is stored in your Home Assistant, in `config/.storage/readiness`. The file is
   readable only by Home Assistant's own user, and it's saved so that a power cut can't leave it
   half-written. It's included in Home Assistant backups, so turn those on.
+- Printouts opened with **Open in browser** are kept in Home Assistant's memory for 10 minutes,
+  behind a signed link, and never written to disk.
 - The only thing sent anywhere is the barcode of a product you scan for the first time, which goes
   to Open Food Facts (or Open Pet Food Facts) to look it up.
 
@@ -79,7 +119,7 @@ alert time, the weekly digest day and how far ahead to warn about expiry dates.
 
 ## Known limitations
 
-- Pre-filled phone numbers and some wording are UK-specific.
+- Region packs exist for the United Kingdom and Portugal; other EU/EEA countries get 112 only.
 - The panel is in English only.
 - The Home Assistant app's barcode scanner is reached through the app's messaging bridge, which
   isn't a public API, so a Home Assistant update could break it. The barcode box and camera keep

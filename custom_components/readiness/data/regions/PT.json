@@ -1,0 +1,225 @@
+{
+  "code": "PT",
+  "name": "Portugal",
+  "countries": [
+    "PT"
+  ],
+  "checked": "2026-12-23",
+  "vars": {
+    "emergency": "112",
+    "non_urgent": "SNS 24 (808 24 24 24)",
+    "report_power_cut": "Report it to E-REDES (800 506 506)"
+  },
+  "currency": "EUR",
+  "cash_per_person": 50,
+  "default_profile": "eu",
+  "sources": [
+    {
+      "title": "ANEPC: Autoridade Nacional de Emergência e Proteção Civil",
+      "url": "https://prociv.gov.pt/"
+    },
+    {
+      "title": "IPMA: weather warnings",
+      "url": "https://www.ipma.pt/"
+    },
+    {
+      "title": "E-REDES: power cuts",
+      "url": "https://www.e-redes.pt/"
+    }
+  ],
+  "numbers": [
+    {
+      "label": "Emergency: police, fire, ambulance",
+      "phone": "112"
+    },
+    {
+      "label": "SNS 24 health line (not urgent)",
+      "phone": "808 24 24 24"
+    },
+    {
+      "label": "Poison centre (CIAV)",
+      "phone": "800 250 250"
+    },
+    {
+      "label": "Power cut (E-REDES, 24 hours)",
+      "phone": "800 506 506"
+    }
+  ],
+  "number_suggestions": [
+    "School",
+    "Centro de saúde",
+    "Nearest hospital (urgência)",
+    "Vet",
+    "Home insurer (policy number)",
+    "Car breakdown (assistência em viagem)",
+    "Employer",
+    "Gas distributor (emergency line)",
+    "Câmara Municipal / Proteção Civil municipal",
+    "Local radio station"
+  ],
+  "radio": "Antena 1, TSF, Rádio Renascença. Lisbon FM: 95.7, 89.5, 103.4. Add yours if you're elsewhere",
+  "plans": [
+    {
+      "key": "earthquake",
+      "title": "Earthquake",
+      "type": "earthquake",
+      "when": "The ground shakes",
+      "steps": [
+        {
+          "who": "everyone",
+          "do": "Drop, cover, hold on. Children under a sturdy table",
+          "where": "",
+          "when": "While it shakes",
+          "fallbacks": []
+        },
+        {
+          "who": "everyone",
+          "do": "By the sea? Go uphill now, on foot. Don't wait for a warning",
+          "where": "",
+          "when": "As soon as it stops",
+          "fallbacks": []
+        },
+        {
+          "who": "at_home",
+          "do": "Shoes on, check for injuries, expect aftershocks",
+          "where": "",
+          "when": "When it stops",
+          "fallbacks": []
+        },
+        {
+          "who": "at_home",
+          "do": "Cracks, a gas smell or a damaged building: leave by the stairs with the grab bags",
+          "where": "",
+          "when": "When it stops",
+          "fallbacks": [
+            "First place on the list"
+          ]
+        },
+        {
+          "who": "away",
+          "do": "Don't come home through damaged streets; go to the next place on the list",
+          "where": "",
+          "when": "",
+          "fallbacks": []
+        },
+        {
+          "who": "everyone",
+          "do": "Text, don't call: the network will be jammed",
+          "where": "",
+          "when": "",
+          "fallbacks": []
+        }
+      ],
+      "do_not": [
+        "Don't run outside while it shakes.",
+        "Don't use the lift."
+      ]
+    },
+    {
+      "key": "tsunami",
+      "title": "Tsunami: by the sea",
+      "type": "tsunami",
+      "when": "Strong shaking near the coast, the sea pulling back, or an official warning",
+      "steps": [
+        {
+          "who": "everyone",
+          "do": "Go uphill or inland now, on foot",
+          "where": "",
+          "when": "Immediately",
+          "fallbacks": [
+            "Up a solid building, third floor or higher"
+          ]
+        },
+        {
+          "who": "everyone",
+          "do": "Stay high until the official all-clear: more waves follow",
+          "where": "",
+          "when": "Hours",
+          "fallbacks": []
+        }
+      ],
+      "do_not": [
+        "Don't go to the shore to look.",
+        "Don't wait for an official warning: on the Lisbon coast the first wave can arrive in under 30 minutes."
+      ]
+    },
+    {
+      "key": "wildfire",
+      "title": "Wildfire",
+      "type": "wildfire",
+      "when": "Fire nearby or an evacuation order",
+      "steps": [
+        {
+          "who": "at_home",
+          "do": "Car packed, grab bags by the door, everyone dressed",
+          "where": "",
+          "when": "On a warning",
+          "fallbacks": []
+        },
+        {
+          "who": "at_home",
+          "do": "Windows and doors shut, gas off",
+          "where": "",
+          "when": "Before leaving",
+          "fallbacks": []
+        },
+        {
+          "who": "everyone",
+          "do": "Leave early by the official route",
+          "where": "",
+          "when": "On an order, or when smoke reaches you",
+          "fallbacks": []
+        },
+        {
+          "who": "everyone",
+          "do": "Driving in smoke: lights on, windows and vents shut",
+          "where": "",
+          "when": "",
+          "fallbacks": []
+        }
+      ],
+      "do_not": [
+        "Don't wait to see the flames.",
+        "Don't drive into smoke you can't see through."
+      ]
+    },
+    {
+      "key": "flash_flood",
+      "title": "Flash flood",
+      "type": "flood",
+      "when": "An IPMA orange or red rain warning, or water in the streets",
+      "steps": [
+        {
+          "who": "away",
+          "do": "Stay where you are on high ground",
+          "where": "",
+          "when": "",
+          "fallbacks": [
+            "Next place on the list"
+          ]
+        },
+        {
+          "who": "at_home",
+          "do": "Move the car out of underground car parks and low streets",
+          "where": "",
+          "when": "On an orange or red warning",
+          "fallbacks": []
+        },
+        {
+          "who": "everyone",
+          "do": "Children stay at school until the water drops: the school looks after them",
+          "where": "",
+          "when": "",
+          "fallbacks": []
+        }
+      ],
+      "do_not": [
+        "Don't walk or drive through moving water.",
+        "Don't go into underground car parks, underpasses or basements."
+      ]
+    }
+  ],
+  "omit_plans": [
+    "snow"
+  ]
+}

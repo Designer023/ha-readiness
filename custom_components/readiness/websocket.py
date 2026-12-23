@@ -35,6 +35,9 @@ def _meta(coordinator) -> dict[str, Any]:
         "presets": coordinator.catalogue["presets"],
         "kit_templates": {k: {"label": v["label"], "icon": v.get("icon")} for k, v in coordinator.kit_data["templates"].items()},
         "plan_templates": coordinator.plan_templates,
+        "region": coordinator.region,
+        "regions": [{"code": c, "name": p.get("name", c)} for c, p in sorted(coordinator.packs.items())],
+        "region_report": coordinator.region_report,
         "generic_foods": [
             {k: f.get(k) for k in ("key", "name", "category", "provides", "default_net", "shelf_days")}
             for f in coordinator.generic_foods.get("foods", [])
