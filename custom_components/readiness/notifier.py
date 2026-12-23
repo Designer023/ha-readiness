@@ -18,7 +18,7 @@ from typing import Any
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import Event, HomeAssistant, callback
-from homeassistant.helpers.event import async_track_time_change
+from homeassistant.helpers.event import async_track_time_change, async_track_time_interval
 from homeassistant.util import dt as dt_util
 
 from .const import (
@@ -35,10 +35,11 @@ from .const import (
     PANEL_URL_PATH,
 )
 from .coordinator import ReadinessCoordinator
-from .ops import plan_summary
+from .ops import hours_label, plan_summary
 
 _LOGGER = logging.getLogger(__name__)
 SENT_RETENTION_DAYS = 180
+OUTAGE_TICK = timedelta(minutes=5)
 MAX_LINES = 8
 
 
@@ -55,6 +56,7 @@ class ReadinessNotifier:
             async_track_time_change(self.hass, self._async_daily, hour=hour, minute=minute, second=0)
         )
         self.entry.async_on_unload(self.hass.bus.async_listen("mobile_app_notification_action", self._async_action))
+        self.entry.async_on_unload(async_track_time_interval(self.hass, self._async_outage_tick, OUTAGE_TICK))
 
     # ------------------------------------------------------------------ schedule
 
@@ -63,6 +65,25 @@ class ReadinessNotifier:
         await self.async_send_alerts()
         if str(now.weekday()) == str(self.entry.options.get(CONF_DIGEST_WEEKDAY, DEFAULT_DIGEST_WEEKDAY)):
             await self.async_send_digest()
+
+    async def _async_outage_tick(self, now) -> None:
+        """During an outage, tell phones as each timed step of the plan falls due (6 h, 24 h, 3 days...)."""
+        if not (self.coordinator.state.get("outage") or {}).get("active"):
+            return
+        await self.coordinator.async_refresh()
+        o = self.coordinator.data["result"].get("outage", {})
+        sent: dict[str, str] = self.coordinator.state.setdefault("sent", {})
+        fresh = [st for st in o.get("steps_due", []) if f"step:{o['started']}:{st['id']}" not in sent]
+        if not fresh:
+            return
+        today = dt_util.now().date().isoformat()
+        for st in fresh:
+            key = f"step:{o['started']}:{st['id']}"
+            sent[key] = today
+            title = f"Outage: {hours_label(st['after_hours'])} in"
+            self.hass.bus.async_fire(EVENT_READINESS, {"type": "outage_step", "key": key, "title": title, "text": st["do"]})
+            await self._async_send(title, st["do"], [self._action("STEP_DONE", st["id"], "Done")])
+        await self.coordinator.async_save_meta()
 
     # ------------------------------------------------------------------ alerts
 
@@ -223,6 +244,7 @@ class ReadinessNotifier:
             "KIT_CHECKED": ("kit.check", {"id": ref}),
             "ITEM_CHECKED": ("item.check", {"id": ref}),
             "SNOOZE": ("snooze", {"key": ref, "days": 7}),
+            "STEP_DONE": ("outage.step", {"step_id": ref, "done": True}),
         }
         if kind not in ops:
             return

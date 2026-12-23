@@ -1,0 +1,95 @@
+{
+  "code": "GB",
+  "name": "United Kingdom",
+  "countries": [
+    "GB",
+    "IM",
+    "JE",
+    "GG"
+  ],
+  "checked": "2026-09-25",
+  "vars": {
+    "emergency": "999",
+    "non_urgent": "111",
+    "report_power_cut": "Report it on 105"
+  },
+  "currency": "GBP",
+  "cash_per_person": 50,
+  "default_profile": "uk",
+  "sources": [
+    {
+      "title": "GOV.UK Prepare: household emergency plan",
+      "url": "https://prepare.campaign.gov.uk/"
+    },
+    {
+      "title": "Go in, stay in, tune in",
+      "url": "https://www.warwickshire.gov.uk/community-safety/emergency-advice-residents/6"
+    },
+    {
+      "title": "GOV.UK: What to do before or during a flood",
+      "url": "https://www.gov.uk/help-during-flood"
+    },
+    {
+      "title": "Ready.gov: Family emergency communication plan",
+      "url": "https://www.ready.gov/plan"
+    },
+    {
+      "title": "Ofcom: Access to emergency organisations in a power cut",
+      "url": "https://www.ofcom.org.uk/phones-and-broadband/telecoms-infrastructure/access-emergency-organisations-power-cut"
+    }
+  ],
+  "numbers": [
+    {
+      "label": "Emergency: police, fire, ambulance, coastguard",
+      "phone": "999 or 112"
+    },
+    {
+      "label": "NHS non-emergency",
+      "phone": "111"
+    },
+    {
+      "label": "Police non-emergency",
+      "phone": "101"
+    },
+    {
+      "label": "Power cut",
+      "phone": "105"
+    },
+    {
+      "label": "Gas emergency or carbon monoxide",
+      "phone": "0800 111 999"
+    },
+    {
+      "label": "Floodline (flood warnings)",
+      "phone": "0345 988 1188"
+    },
+    {
+      "label": "United Utilities (water, 24 hours)",
+      "phone": "0345 672 3723"
+    },
+    {
+      "label": "Text 999 (register first: text 'register' to 999)",
+      "phone": "999"
+    }
+  ],
+  "number_suggestions": [
+    "School",
+    "GP surgery",
+    "Nearest A&E",
+    "Vet",
+    "Home insurer (policy number)",
+    "Car breakdown",
+    "Employer",
+    "Council (out of hours)",
+    "Local radio station"
+  ],
+  "muster": {
+    "reach_emergency": [
+      "Landline: works only while the fibre box and router have power. Your phone provider must offer a free backup giving at least an hour of emergency calls if you rely on the landline (Ofcom).",
+      "Wi-Fi calling: works while broadband and the router have power - run them from a power bank, power station or a car with V2L.",
+      "Mobile: {emergency} can use another network's signal if yours has none, but only where another network exists.",
+      "Otherwise go to the signal spot - phone masts only have a few hours of battery in a long power cut."
+    ]
+  },
+  "radio": "BBC local radio: add your station's FM frequency"
+}

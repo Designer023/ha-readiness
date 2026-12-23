@@ -33,7 +33,7 @@
       "items": [
         {"name": "Medication list (name, dose, times) + allergies", "qty": 1},
         {"name": "All current medicines (3 days minimum)", "qty": 1, "expiry": true},
-        {"name": "NHS number & GP details card", "qty": 1},
+        {"name": "Health service number and doctor's details card", "qty": 1},
         {"name": "Long phone charging cable (2-3 m)", "qty": 1},
         {"name": "Power bank", "qty": 1},
         {"name": "Earplugs & eye mask", "qty": 1},

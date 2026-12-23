@@ -6,9 +6,10 @@ import json
 import unittest
 from datetime import date
 
-from support import data, module
+from support import ROOT, data, module
 
 ops = module("ops")
+regions = module("regions")
 
 KITS = data("kits.json")
 TODAY = date(2026, 9, 24)
@@ -111,7 +112,8 @@ class ShoppingOutageTests(unittest.TestCase):
         self.assertEqual(len(s["outage"]["log"]), 3)
 
 
-TEMPLATES = data("plan_templates.json")
+PACKS = regions.load_packs(ROOT / "data" / "regions")
+TEMPLATES = regions.render(data("plan_templates.json"), PACKS["GB"])
 
 
 class PlanTests(unittest.TestCase):
@@ -186,6 +188,24 @@ class PlanTests(unittest.TestCase):
         self.assertIn("Check-ins: 10:00 · 14:00 · 18:00", lines)
         self.assertEqual(ops.who_label("has:peter", s), "Whoever has Peter")
 
+    def test_timed_steps_fall_due_in_order(self):
+        s = fresh()
+        s["plan"] = self.migrated()
+        s, _ = run(s, "plan.save", {"plans": [{"title": "Staying in", "steps": [
+            {"do": "Fill water"}, {"do": "Fridge food first", "after_hours": "6"},
+            {"do": "Freezer food", "after_hours": 24}, {"do": "Leave", "after_hours": -3}]}]})
+        plan = s["plan"]["plans"][0]
+        self.assertEqual([st["after_hours"] for st in plan["steps"]], [None, 6.0, 24.0, 0.0])
+        sched = ops.step_schedule(plan, 7, [])
+        self.assertEqual([st["do"] for st in sched["due"]], ["Fridge food first"])
+        self.assertEqual(sched["next"]["do"], "Freezer food")
+        done = [plan["steps"][1]["id"]]
+        self.assertEqual(ops.step_schedule(plan, 30, done)["due"][0]["do"], "Freezer food")
+        self.assertIsNone(ops.step_schedule(plan, 30, done)["next"])
+        self.assertEqual((ops.hours_label(6), ops.hours_label(72)), ("6 h", "3 days"))
+        lines = ops.plan_summary(s, plan)
+        self.assertEqual(lines[1], "• [after 6 h] Everyone: Fridge food first")
+
     def test_one_off_task_disappears_when_done(self):
         s, res = run(fresh(), "task.save", {"name": "Ask Sky for the free power-cut backup", "once": True})
         s, _ = run(s, "task.complete", {"id": res["id"]})
@@ -223,7 +243,22 @@ class StorageUpgradeTests(unittest.TestCase):
 
     def test_newer_minor_version_is_kept_as_it_is(self):
         newer = {"household": {"people": []}, "something_new": [1, 2, 3]}
-        self.assertEqual(ops.upgrade_state(dict(newer), 1, 3, self.defaults(), TEMPLATES), newer)
+        self.assertEqual(ops.upgrade_state(dict(newer), 1, 4, self.defaults(), TEMPLATES), newer)
+
+    def test_region_packs_upgrade_marks_old_plans_as_uk(self):
+        old = ops.default_state(KITS, TODAY, TEMPLATES)
+        old["plan"].pop("region")
+        old["plan"]["muster"]["reach_999"] = old["plan"]["muster"].pop("reach_emergency")
+        new = ops.upgrade_state(old, 1, 2, self.defaults(), TEMPLATES)
+        self.assertEqual(new["plan"]["region"], "GB")
+        self.assertIn("reach_emergency", new["plan"]["muster"])
+        self.assertNotIn("reach_999", new["plan"]["muster"])
+
+    def test_first_format_records_the_region_it_was_filled_in_with(self):
+        pt = regions.render(data("plan_templates.json"), PACKS["PT"])
+        new = ops.upgrade_state({"plan": {"contacts": [], "meeting_points": []}}, 1, 1, self.defaults(), pt)
+        self.assertEqual(new["plan"]["region"], "PT")
+        self.assertIn("800 506 506", [n["phone"] for n in new["plan"]["numbers"]])
 
 
 if __name__ == "__main__":

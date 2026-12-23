@@ -19,12 +19,15 @@ from homeassistant.helpers.storage import Store
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 from homeassistant.util import dt as dt_util
 
-from . import engine, ops
+from . import engine, ops, regions
 from .products import async_fetch_product, async_lookup_worker
 from .const import (
+    CONF_REGION,
     CONF_WARN_DAYS,
     DATA_DIR,
+    DEFAULT_REGION,
     DEFAULT_WARN_DAYS,
+    REGIONS_DIR,
     DOMAIN,
     SIGNAL_KITS_CHANGED,
     STORAGE_KEY,
@@ -75,6 +78,10 @@ class ReadinessCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self.kit_data: dict[str, Any] = {}
         self.generic_foods: dict[str, Any] = {}
         self.plan_templates: dict[str, Any] = {}
+        self.base_templates: dict[str, Any] = {}
+        self.packs: dict[str, dict[str, Any]] = {}
+        self.region: dict[str, Any] = {}
+        self.region_report: dict[str, Any] | None = None
         self._lookup_queue: asyncio.Queue[str] = asyncio.Queue()
         self._queued: set[str] = set()
 
@@ -82,20 +89,49 @@ class ReadinessCoordinator(DataUpdateCoordinator[dict[str, Any]]):
 
     async def async_load(self) -> None:
         (
-            self.profiles, self.catalogue, self.kit_data, self.generic_foods, self.plan_templates
+            self.profiles, self.catalogue, self.kit_data, self.generic_foods, self.base_templates
         ) = await self.hass.async_add_executor_job(
             lambda: tuple(
                 _load_json(f)
                 for f in ("profiles.json", "catalogue.json", "kits.json", "generic_foods.json", "plan_templates.json")
             )
         )
-        self._store = ReadinessStore(self.hass, self.kit_data, self.plan_templates)
-        stored = await self._store.async_load()  # older files are upgraded and re-saved here
+        self.packs = await self.hass.async_add_executor_job(regions.load_packs, REGIONS_DIR)
+        chosen = self.entry.options.get(CONF_REGION, DEFAULT_REGION)
+        country = self.hass.config.country
+
+        # Older files are upgraded and re-saved here. A plan that was never filled in
+        # gets the region chosen under Configure, or Home Assistant's country.
+        first = regions.resolve(self.packs, chosen, None, country)
+        self._store = ReadinessStore(self.hass, self.kit_data, regions.render(self.base_templates, self.packs[first]))
+        stored = await self._store.async_load()
         if stored is None:
-            self.state = ops.default_state(self.kit_data, dt_util.now().date(), self.plan_templates)
+            code = first
+            pack = self.packs[code]
+            profile = pack.get("profile_by_country", {}).get((country or "").upper(), pack.get("default_profile", "strictest"))
+            if profile not in {p["id"] for p in self.profiles["profiles"]} | {"strictest"}:
+                profile = "strictest"
+            self.plan_templates = regions.render(self.base_templates, pack)
+            self.state = ops.default_state(self.kit_data, dt_util.now().date(), self.plan_templates, profile)
             await self._store.async_save(self.state)
         else:
             self.state = stored
+            plan = self.state.setdefault("plan", {})
+            code = regions.resolve(self.packs, chosen, plan.get("region"), country)
+            self.plan_templates = regions.render(self.base_templates, self.packs[code])
+            if "radio" not in plan:  # added in 1.4, after this plan was filled in
+                plan["radio"] = self.plan_templates.get("radio", "")
+                await self._store.async_save(self.state)
+            old_code = plan.get("region")
+            if old_code != code:
+                # Chosen under Configure: replace only what still matches the old region's defaults
+                old = regions.render(self.base_templates, self.packs[old_code]) if old_code in self.packs else {}
+                self.state["plan"], self.region_report = regions.switch_plan(plan, old, self.plan_templates, ops.new_id)
+                _LOGGER.info("Readiness region changed %s -> %s: %s", old_code, code, self.region_report)
+                await self._store.async_save(self.state)
+
+        symbol = regions.apply_currency(self.profiles, self.catalogue, self.packs[code], self.hass.config.currency)
+        self.region = regions.summary(self.packs[code], symbol)
         self._track_linked_entities()
 
     @callback
@@ -192,9 +228,22 @@ class ReadinessCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             "started": outage.get("started"),
             "day": int(elapsed) + 1,
             "elapsed_days": round(elapsed, 2),
+            "elapsed_hours": round(elapsed * 24, 2),
+            **self._step_times(plan, started, elapsed * 24, list(outage.get("done") or [])),
             # Stock is what's recorded now; if you've logged consumption this already reflects it
             "days_left": round(covered, 1) if covered is not None else None,
         }
+
+    @staticmethod
+    def _step_times(plan, started, elapsed_hours: float, done: list[str]) -> dict[str, Any]:
+        """Timed steps of the plan being followed: the ones due now and the next one, with clock times."""
+        sched = ops.step_schedule(plan, elapsed_hours, done)
+
+        def row(step):
+            at = started + timedelta(hours=step["after_hours"])
+            return {"id": step["id"], "do": step.get("do", ""), "after_hours": step["after_hours"], "at": at.isoformat()}
+
+        return {"steps_due": [row(st) for st in sched["due"]], "next_step": row(sched["next"]) if sched["next"] else None}
 
     # ------------------------------------------------------------------ mutations
 

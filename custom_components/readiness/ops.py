@@ -38,7 +38,8 @@ def next_anchor(anchor: str, today: date) -> date:
     return candidate if candidate >= today else date(today.year + 1, month, day)
 
 
-def default_state(kit_data: dict[str, Any], today: date, plan_templates: dict[str, Any] | None = None) -> dict[str, Any]:
+def default_state(kit_data: dict[str, Any], today: date, plan_templates: dict[str, Any] | None = None,
+                  profile: str = "strictest") -> dict[str, Any]:
     tasks = []
     for tpl in kit_data.get("tasks", []):
         due = next_anchor(tpl["anchor"], today) if tpl.get("anchor") else today + timedelta(days=14)
@@ -46,7 +47,7 @@ def default_state(kit_data: dict[str, Any], today: date, plan_templates: dict[st
                       "interval_days": tpl["interval_days"], "anchor": tpl.get("anchor"),
                       "next_due": due.isoformat(), "last_done": None})
     state = {
-        "household": {"target_days": 7, "profile": "strictest", "people": [], "pets": [], "devices": [], "vehicles": []},
+        "household": {"target_days": 7, "profile": profile, "people": [], "pets": [], "devices": [], "vehicles": []},
         "items": [],
         "kits": [],
         "tasks": tasks,
@@ -60,8 +61,9 @@ def default_state(kit_data: dict[str, Any], today: date, plan_templates: dict[st
         "vehicle_last": {},
     }
     if plan_templates is not None:
-        # A new install starts with the UK numbers and default muster wording
+        # A new install starts with its region's numbers and the default muster wording
         state["plan"] = migrate_plan(state["plan"], plan_templates)
+        state["plan"]["region"] = plan_templates.get("region")
     return state
 
 
@@ -558,7 +560,9 @@ def _muster(value) -> dict[str, Any]:
     m = dict(value or {})
     m["pickups"] = _with_ids(m.get("pickups"))
     m["checkins"] = _checkins(m.get("checkins"))
-    for key in ("contact", "signal_rules", "do_not", "reach_999"):
+    if "reach_999" in m:  # renamed in 1.4
+        m.setdefault("reach_emergency", m.pop("reach_999"))
+    for key in ("contact", "signal_rules", "do_not", "reach_emergency"):
         m[key] = _text_list(m.get(key))
     for key in ("stay_put", "wait", "note_spot", "message_format", "relay_id"):
         m[key] = (m.get(key) or "").strip() if isinstance(m.get(key), str) else (m.get(key) or "")
@@ -572,8 +576,35 @@ def _plans(value) -> list[dict[str, Any]]:
         plan["steps"] = _with_ids(plan.get("steps"))
         for step in plan["steps"]:
             step["fallbacks"] = _text_list(step.get("fallbacks"))
+            step["after_hours"] = _after_hours(step.get("after_hours"))
         plan["do_not"] = _text_list(plan.get("do_not"))
     return plans
+
+
+def _after_hours(value) -> float | None:
+    """Hours after the outage started when a step falls due; None means from the start."""
+    if value in (None, ""):
+        return None
+    hours = _num(value, None)
+    return max(0.0, float(hours)) if hours is not None else None
+
+
+def step_schedule(plan: dict[str, Any] | None, elapsed_hours: float, done: list[str]) -> dict[str, Any]:
+    """Which timed steps of a plan are due now and which comes next.
+
+    Only steps with after_hours > 0 count: the rest are for straight away.
+    """
+    timed = sorted((s for s in (plan or {}).get("steps", []) if (s.get("after_hours") or 0) > 0),
+                   key=lambda s: s["after_hours"])
+    due = [s for s in timed if s["after_hours"] <= elapsed_hours and s.get("id") not in done]
+    upcoming = [s for s in timed if s["after_hours"] > elapsed_hours]
+    return {"due": due, "next": upcoming[0] if upcoming else None}
+
+
+def hours_label(hours: float | None) -> str:
+    if not hours:
+        return ""
+    return f"{hours / 24:g} days" if hours >= 48 and hours % 24 == 0 else f"{hours:g} h"
 
 
 def plan_save(state, data, today):
@@ -594,6 +625,8 @@ def plan_save(state, data, today):
         plan["plans"] = _plans(data["plans"])
     if "notes" in data:
         plan["notes"] = data["notes"] or ""
+    if "radio" in data:
+        plan["radio"] = (data["radio"] or "").strip()
 
 
 def who_label(who: str | None, state: dict[str, Any]) -> str:
@@ -614,7 +647,8 @@ def plan_summary(state: dict[str, Any], plan: dict[str, Any] | None) -> list[str
     lines = []
     if plan:
         for step in plan.get("steps", [])[:6]:
-            line = f"• {who_label(step.get('who'), state)}: {step.get('do', '')}"
+            after = f"[after {hours_label(step.get('after_hours'))}] " if step.get("after_hours") else ""
+            line = f"• {after}{who_label(step.get('who'), state)}: {step.get('do', '')}"
             if step.get("where"):
                 line += f" ({step['where']})"
             if step.get("fallbacks"):
@@ -644,7 +678,19 @@ def upgrade_state(data: dict[str, Any], major: int, minor: int, defaults: dict[s
         # time: anything added since (barcodes, car readings, the household plan).
         data = {**defaults, **data}
         data["household"] = {**defaults["household"], **data.get("household", {})}
+        seeded = bool((data.get("plan") or {}).get("seeded"))
         data["plan"] = migrate_plan(data.get("plan"), plan_templates)
+        if not seeded and plan_templates.get("region"):
+            data["plan"]["region"] = plan_templates["region"]
+    if major == 1 and minor < 3:
+        # 1.2 -> 1.3: region packs. Everything stored so far was filled in with the UK
+        # defaults, and "How we reach 999" became "How we reach the emergency number".
+        plan = data.get("plan")
+        if isinstance(plan, dict):
+            plan.setdefault("region", "GB")
+            muster = plan.get("muster")
+            if isinstance(muster, dict) and "reach_999" in muster:
+                muster.setdefault("reach_emergency", muster.pop("reach_999"))
     return data
 
 
@@ -652,7 +698,7 @@ def migrate_plan(plan: dict[str, Any], templates: dict[str, Any]) -> dict[str, A
     """Bring a stored plan up to the current shape.
 
     Old contacts become numbers, old meeting points become places, and the
-    UK numbers and default muster wording are seeded once (so deleting them
+    region's numbers and default muster wording are seeded once (so deleting them
     later sticks).
     """
     plan = copy.deepcopy(plan or {})
@@ -678,6 +724,8 @@ def migrate_plan(plan: dict[str, Any], templates: dict[str, Any]) -> dict[str, A
             plan["places"].insert(0, {"id": new_id(), "name": "Home", "kind": "home", "address": "", "notes": "",
                                       "person_id": None, "move_on": ""})
         plan["seeded"] = True
+    if "radio" not in plan:
+        plan["radio"] = templates.get("radio", "")
     if "muster" not in plan:
         defaults = templates.get("muster", {})
         plan["muster"] = _muster({**defaults, "pickups": [], "relay_id": ""})

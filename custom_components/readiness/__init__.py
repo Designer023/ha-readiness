@@ -26,7 +26,7 @@ from homeassistant.core import HomeAssistant, ServiceCall, SupportsResponse
 from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import config_validation as cv
 
-from . import websocket
+from . import printout, websocket
 from .const import (
     DOMAIN,
     FRONTEND_DIR,
@@ -95,6 +95,7 @@ async def _async_register_frontend(hass: HomeAssistant) -> None:
     if not hass.data.get(f"{DOMAIN}_frontend_registered"):
         await hass.http.async_register_static_paths([StaticPathConfig(FRONTEND_URL, str(FRONTEND_DIR), False)])
         websocket.async_register(hass)
+        printout.async_register(hass)
         hass.data[f"{DOMAIN}_frontend_registered"] = True
 
     # Version the module URL by its content so browsers never keep a stale panel

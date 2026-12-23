@@ -1,7 +1,8 @@
 """Config flow for Readiness.
 
 Single instance with no setup questions - the household, stock and kits are
-all managed in the sidebar panel. The options flow covers notifications.
+all managed in the sidebar panel. The options flow covers the region and
+notifications.
 """
 
 from __future__ import annotations
@@ -21,13 +22,17 @@ from .const import (
     CONF_MOBILE_SERVICES,
     CONF_NOTIFY_ENABLED,
     CONF_NOTIFY_ENTITIES,
+    CONF_REGION,
     CONF_WARN_DAYS,
     DEFAULT_ALERT_TIME,
     DEFAULT_DIGEST_WEEKDAY,
+    DEFAULT_REGION,
     DEFAULT_WARN_DAYS,
     DOMAIN,
     NAME,
+    REGIONS_DIR,
 )
+from .regions import load_packs
 
 WEEKDAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
 
@@ -49,6 +54,7 @@ class ReadinessConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                     CONF_ALERT_TIME: DEFAULT_ALERT_TIME,
                     CONF_DIGEST_WEEKDAY: DEFAULT_DIGEST_WEEKDAY,
                     CONF_WARN_DAYS: DEFAULT_WARN_DAYS,
+                    CONF_REGION: DEFAULT_REGION,
                 },
             )
         return self.async_show_form(step_id="user", data_schema=vol.Schema({}))
@@ -65,9 +71,19 @@ class ReadinessOptionsFlow(config_entries.OptionsFlow):
             return self.async_create_entry(data=user_input)
 
         opts = self.config_entry.options
+        packs = await self.hass.async_add_executor_job(load_packs, REGIONS_DIR)
+        coordinator = self.hass.data.get(DOMAIN, {}).get(self.config_entry.entry_id)
+        current = getattr(coordinator, "region", {}).get("name") or "Home Assistant's country"
+        regions = [selector.SelectOptionDict(value="auto", label=f"Keep the current region ({current})")] + [
+            selector.SelectOptionDict(value=code, label=pack.get("name", code)) for code, pack in sorted(packs.items())
+        ]
+        region = opts.get(CONF_REGION, DEFAULT_REGION)
         mobile = sorted(s for s in self.hass.services.async_services_for_domain("notify") if s.startswith("mobile_app_"))
         schema = vol.Schema(
             {
+                vol.Required(CONF_REGION, default=region if region in packs or region == "auto" else DEFAULT_REGION): selector.SelectSelector(
+                    selector.SelectSelectorConfig(options=regions, mode=selector.SelectSelectorMode.DROPDOWN)
+                ),
                 vol.Required(CONF_NOTIFY_ENABLED, default=opts.get(CONF_NOTIFY_ENABLED, True)): bool,
                 vol.Optional(CONF_NOTIFY_ENTITIES, default=opts.get(CONF_NOTIFY_ENTITIES, [])): selector.EntitySelector(
                     selector.EntitySelectorConfig(domain="notify", multiple=True)

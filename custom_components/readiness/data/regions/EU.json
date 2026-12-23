@@ -1,0 +1,56 @@
+{
+  "code": "EU",
+  "name": "Europe (112)",
+  "checked": "2026-12-23",
+  "countries": [
+    "AT",
+    "BE",
+    "BG",
+    "HR",
+    "CY",
+    "CZ",
+    "DK",
+    "EE",
+    "FI",
+    "FR",
+    "DE",
+    "GR",
+    "HU",
+    "IE",
+    "IT",
+    "LV",
+    "LT",
+    "LU",
+    "MT",
+    "NL",
+    "PL",
+    "RO",
+    "SK",
+    "SI",
+    "ES",
+    "SE",
+    "IS",
+    "LI",
+    "NO",
+    "CH"
+  ],
+  "vars": {
+    "emergency": "112",
+    "non_urgent": "your health advice line",
+    "report_power_cut": "Report it to your electricity network operator"
+  },
+  "default_profile": "eu",
+  "numbers": [
+    {
+      "label": "Emergency: police, fire, ambulance",
+      "phone": "112"
+    }
+  ],
+  "profile_by_country": {
+    "SE": "se_mcf",
+    "NO": "no_dsb",
+    "DK": "dk_brs",
+    "FI": "fi_72h"
+  },
+  "radio": "Public radio: add the station and its FM frequency"
+}

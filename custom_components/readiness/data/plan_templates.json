@@ -1,23 +1,9 @@
 {
-  "_comment": "Defaults for the household plan: UK numbers (checked 2026-09-25), muster wording and scenario templates. Everything here is copied into the plan once and can then be edited.",
-  "sources": [
-    {"title": "GOV.UK Prepare: household emergency plan", "url": "https://prepare.campaign.gov.uk/"},
-    {"title": "Go in, stay in, tune in", "url": "https://www.warwickshire.gov.uk/community-safety/emergency-advice-residents/6"},
-    {"title": "GOV.UK: What to do before or during a flood", "url": "https://www.gov.uk/help-during-flood"},
-    {"title": "Ready.gov: Family emergency communication plan", "url": "https://www.ready.gov/plan"},
-    {"title": "Ofcom: Access to emergency organisations in a power cut", "url": "https://www.ofcom.org.uk/phones-and-broadband/telecoms-infrastructure/access-emergency-organisations-power-cut"}
-  ],
-  "numbers": [
-    {"label": "Emergency: police, fire, ambulance, coastguard", "phone": "999 or 112"},
-    {"label": "NHS non-emergency", "phone": "111"},
-    {"label": "Police non-emergency", "phone": "101"},
-    {"label": "Power cut", "phone": "105"},
-    {"label": "Gas emergency or carbon monoxide", "phone": "0800 111 999"},
-    {"label": "Floodline (flood warnings)", "phone": "0345 988 1188"},
-    {"label": "United Utilities (water, 24 hours)", "phone": "0345 672 3723"},
-    {"label": "Text 999 (register first: text 'register' to 999)", "phone": "999"}
-  ],
-  "number_suggestions": ["School", "GP surgery", "Nearest A&E", "Vet", "Home insurer (policy number)", "Car breakdown", "Employer", "Council (out of hours)", "Local radio station"],
+  "_comment": "Base defaults for the household plan: muster wording and scenario templates. A region pack in regions/ adds the numbers, sources and local wording and fills {emergency}, {non_urgent} and {report_power_cut}. Everything here is copied into the plan once and can then be edited.",
+  "sources": [],
+  "numbers": [],
+  "radio": "Local radio: add the station and its FM frequency",
+  "number_suggestions": ["School", "Doctor or health centre", "Nearest hospital (emergency department)", "Vet", "Home insurer (policy number)", "Car breakdown", "Employer", "Local council or civil protection", "Local radio station"],
   "roles": {
     "relay": {"label": "Out-of-area contact (relay)", "ask": "You're our message relay. If we text you where we are, please pass it on to anyone who asks, and tell us what you've heard."},
     "collect": {"label": "Can collect {child}", "ask": "You may be asked to collect {child}. The school knows you're allowed to."},
@@ -52,10 +38,9 @@
       "Don't walk or drive through flood water.",
       "Don't collect a child from school if the school or local radio says 'go in, stay in, tune in': they'll be looked after there."
     ],
-    "reach_999": [
-      "Landline: works only while the fibre box and router have power. Your phone provider must offer a free backup giving at least an hour of emergency calls if you rely on the landline (Ofcom).",
+    "reach_emergency": [
       "Wi-Fi calling: works while broadband and the router have power - run them from a power bank, power station or a car with V2L.",
-      "Mobile: 999 can use another network's signal if yours has none, but only where another network exists.",
+      "Mobile: {emergency} can use another network's signal if yours has none, but only where another network exists.",
       "Otherwise go to the signal spot - phone masts only have a few hours of battery in a long power cut."
     ]
   },
@@ -79,7 +64,7 @@
       "key": "power", "title": "Major power cut", "type": "power",
       "when": "Power off for more than a few hours, or a wide-area outage",
       "steps": [
-        {"who": "at_home", "do": "Report it on 105 and start outage mode", "where": "Home", "when": "Straight away", "fallbacks": []},
+        {"who": "at_home", "do": "{report_power_cut} and start outage mode", "where": "Home", "when": "Straight away", "fallbacks": []},
         {"who": "at_home", "do": "Keep the fridge and freezer shut; eat fridge food first, then freezer", "where": "Home", "when": "Day 1", "fallbacks": []},
         {"who": "at_home", "do": "Power the fibre box and router from the power bank, power station or V2L", "where": "Home", "when": "Straight away", "fallbacks": ["Use the signal spot at check-in times"]},
         {"who": "away", "do": "Come home if you can get there safely", "where": "Home", "when": "Before dark", "fallbacks": []},
@@ -115,7 +100,7 @@
         {"who": "everyone", "do": "Get out, taking grab bags only if it's safe", "where": "Outside", "when": "Immediately", "fallbacks": []},
         {"who": "everyone", "do": "Meet at the first place on the list", "where": "", "when": "", "fallbacks": []},
         {"who": "at_home", "do": "Take the cat in her carrier if it's safe", "where": "", "when": "", "fallbacks": []},
-        {"who": "everyone", "do": "Call 999 once you're out", "where": "", "when": "", "fallbacks": ["Signal spot"]}
+        {"who": "everyone", "do": "Call {emergency} once you're out", "where": "", "when": "", "fallbacks": ["Signal spot"]}
       ],
       "do_not": ["Don't go back in for anything."]
     },
@@ -142,11 +127,13 @@
       "key": "medical", "title": "Medical emergency", "type": "medical",
       "when": "Someone needs hospital",
       "steps": [
-        {"who": "everyone", "do": "Call 999 (or 111 if it isn't urgent)", "where": "", "when": "Immediately", "fallbacks": ["Landline", "Signal spot"]},
+        {"who": "everyone", "do": "Call {emergency} (or {non_urgent} if it isn't urgent)", "where": "", "when": "Immediately", "fallbacks": ["Landline", "Signal spot"]},
         {"who": "at_home", "do": "Take the hospital bag and the medicines list", "where": "", "when": "", "fallbacks": []},
         {"who": "everyone", "do": "Arrange who looks after {child} and the cat", "where": "", "when": "", "fallbacks": ["A grandparent", "Relay person"]}
       ],
       "do_not": []
-    }
+    },
+    {"key": "leave10", "title": "Leave in 10 minutes", "type": "evacuate", "when": "An evacuation order, a wildfire or a damaged building: time to grab the bags, not to pack", "steps": [{"who": "everyone", "do": "Children: shoes, coats and their bags on", "where": "", "when": "", "fallbacks": []}, {"who": "everyone", "do": "Grab bags on. Phone and wallet", "where": "", "when": "", "fallbacks": []}, {"who": "everyone", "do": "Fill water bottles and the hydration bladder", "where": "", "when": "", "fallbacks": []}, {"who": "at_home", "do": "Windows shut, appliances off. Water and electricity off at the mains", "where": "", "when": "", "fallbacks": []}, {"who": "at_home", "do": "Note on the door: where you went and when", "where": "", "when": "", "fallbacks": []}, {"who": "everyone", "do": "Text the relay person: who's with you and where you're going", "where": "", "when": "", "fallbacks": []}, {"who": "at_home", "do": "By car: bedding and the car kit", "where": "", "when": "", "fallbacks": []}, {"who": "everyone", "do": "Lock up and go to the first place on the list", "where": "", "when": "", "fallbacks": []}], "do_not": ["Don't go back in for anything."]},
+    {"key": "stay", "title": "Staying in: hours to days", "type": "power", "when": "Power or water off and the building is safe", "steps": [{"who": "at_home", "do": "Fill bottles, containers and the bath or bladders while the water still runs", "where": "", "when": "Straight away", "fallbacks": []}, {"who": "at_home", "do": "Torches and battery lights out. Phones on low power. Charge power banks while there's still power", "where": "", "when": "Straight away", "fallbacks": []}, {"who": "at_home", "do": "Radio on for official news", "where": "", "when": "Straight away", "fallbacks": []}, {"who": "everyone", "do": "Text the relay person", "where": "", "when": "Straight away", "fallbacks": []}, {"who": "at_home", "do": "Check cash in small notes and the car's fuel", "where": "", "when": "Straight away", "fallbacks": []}, {"who": "everyone", "do": "Check on neighbours, especially older people", "where": "", "when": "Day 1", "fallbacks": []}, {"who": "at_home", "do": "Eat fridge food first and keep the fridge shut. Solar panel out if it's sunny", "where": "", "when": "After 6 hours", "fallbacks": [], "after_hours": 6}, {"who": "at_home", "do": "Freezer food now. Top up power banks every day", "where": "", "when": "After 24 hours", "fallbacks": [], "after_hours": 24}, {"who": "everyone", "do": "Still out, less than a day of water left, or official advice: leave for the first place on the list", "where": "", "when": "After 3 days", "fallbacks": ["The relay person"], "after_hours": 72}], "do_not": ["Never use barbecues, camping stoves or generators indoors (carbon monoxide).", "No candles."]}
   ]
 }

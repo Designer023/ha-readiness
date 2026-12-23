@@ -13,8 +13,9 @@
   "options": {
     "step": {
       "init": {
-        "title": "Readiness notifications",
+        "title": "Readiness options",
         "data": {
+          "region": "Region",
           "notify_enabled": "Send notifications",
           "notify_entities": "Notify entities (plain messages)",
           "mobile_services": "Mobile app devices (actionable, used instead of the entities)",
@@ -23,6 +24,7 @@
           "warn_days": "Warn about expiry this many days ahead"
         },
         "data_description": {
+          "region": "Emergency numbers, wording, guidance and the cash currency. Changing it replaces only the numbers and wording you haven't edited.",
           "mobile_services": "Pick your phones to get Done / Checked / Snooze buttons on notifications.",
           "alert_time": "New problems are bundled into one notification at this time each day."
         }
